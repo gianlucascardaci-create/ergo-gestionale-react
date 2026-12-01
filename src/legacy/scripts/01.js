@@ -6793,9 +6793,17 @@ window.mostraPopupBenvenuto=function(){
   window.ergoRefreshAttachmentUrl = async function(allegato){
     if(!allegato) return allegato;
     if(allegato.data && String(allegato.data).indexOf('data:')===0) return allegato;
-    if(!sb || !allegato.path) return allegato;
-    var bucket=allegato.bucket||'allegati_noleggi';
-    var signed=await sb.storage.from(bucket).createSignedUrl(allegato.path,3600);
+    if(!sb) return allegato;
+    var bucket=allegato.bucket||'allegati_noleggi',path=allegato.path||'';
+    if(!path&&allegato.url){
+      try{
+        var parsed=new URL(allegato.url),match=parsed.pathname.match(/\/storage\/v1\/object\/(?:sign|public)\/([^/]+)\/(.+)$/);
+        if(match){bucket=decodeURIComponent(match[1])||bucket;path=decodeURIComponent(match[2]);}
+      }catch(e){}
+    }
+    if(!path){if(allegato.url)return allegato;throw new Error('ALLEGATO_PATH_MANCANTE');}
+    allegato.path=path;allegato.bucket=bucket;
+    var signed=await sb.storage.from(bucket).createSignedUrl(path,3600);
     if(signed.error) throw signed.error;
     if(!signed.data||!signed.data.signedUrl) throw new Error('URL_ALLEGATO_NON_DISPONIBILE');
     allegato.url=signed.data.signedUrl;
