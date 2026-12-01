@@ -6850,6 +6850,20 @@ window.mostraPopupBenvenuto=function(){
       return {nome:name,nome_file:name,mime:a.mime||'application/octet-stream',size:a.size||0,url:url,data:a.data&&String(a.data).startsWith('data:')?a.data:'',path:a.path||'',bucket:a.bucket||'allegati_noleggi',caricato_il:a.caricato_il||'',letto:a.letto===true};
     });
   }
+  function mapRentalAttachment(value,path,mime,name){
+    var mapped=mapFileList(value);
+    if(mapped.length){
+      if(path&&!mapped[0].path)mapped[0].path=path;
+      if(mime&&(!mapped[0].mime||mapped[0].mime==='application/octet-stream'))mapped[0].mime=mime;
+      if(name)mapped[0].nome=mapped[0].nome_file=name;
+      return mapped;
+    }
+    if(!value&&!path&&!name)return [];
+    var text=String(value||'').trim();
+    if((!text||/^nessun file$/i.test(text))&&!path&&!name)return [];
+    var isUrl=/^https?:/i.test(text);
+    return [{nome:name||'allegato',nome_file:name||'allegato',mime:mime||'application/octet-stream',size:0,url:isUrl?text:'',data:text.indexOf('data:')===0?text:'',path:path||'',bucket:'allegati_noleggi',caricato_il:'',letto:false}];
+  }
   function mapProduct(row){
     var foto=row.foto_path||row.foto_url||'';
     return {id:row.id,qrToken:row.qr_token||nuovoQrToken(),codice:row.codice,nome:row.nome,categoria:row.categoria||'',quantita:Number(row.quantita||0),quantitaIniziale:Number(row.quantita_iniziale!==undefined&&row.quantita_iniziale!==null?row.quantita_iniziale:row.quantita||0),quantitaMinima:Number(row.quantita_minima||0),posizione:row.posizione||'',prezzo:Number(row.costo_noleggio||row.prezzo||0),prezzoIniziale:Number(row.prezzo_iniziale!==undefined&&row.prezzo_iniziale!==null?row.prezzo_iniziale:row.costo_noleggio||0),fornitore:row.fornitore||'',costoAcquisto:Number(row.costo_acquisto||0),createdAt:row.created_at||'',updatedAt:row.updated_at||row.created_at||'',note:row.note||'',foto:/^https?:|^data:/.test(foto)?foto:'',foto_path:row.foto_path||'',scheda:{materiale:row.scheda_materiale||'',colore:row.scheda_colore||'',dimensione:row.scheda_dimensione||'',note:row.scheda_note||''}};
@@ -6858,6 +6872,12 @@ window.mostraPopupBenvenuto=function(){
     if(!sb||!prod||!prod.foto_path)return prod;
     try{var r=await sb.storage.from('immagini_prodotti').createSignedUrl(prod.foto_path,3600);if(!r.error&&r.data)prod.foto=r.data.signedUrl;}catch(e){console.warn('Anteprima foto non disponibile',e)}
     return prod;
+  }
+  async function refreshProductPhotoUrls(){
+    if(!sb||!Array.isArray(PRODOTTI)||!PRODOTTI.length)return;
+    for(const product of PRODOTTI) await firmaFotoProdotto(product);
+    try{originalSetItem.call(localStorage,'ergo_prodotti',JSON.stringify(PRODOTTI));}catch(e){}
+    if(typeof view!=='undefined'&&view==='inventario'&&typeof inv==='function'){var invPage=document.getElementById('pc');if(invPage)inv(invPage);}
   }
   function dataEventoLocale(row){
     var raw=String(row.data||'').slice(0,10);
@@ -6875,7 +6895,7 @@ window.mostraPopupBenvenuto=function(){
     var inizio=row.inizio||'', fine=row.fine||'';
     var di=new Date(inizio).getTime(), df=new Date(fine).getTime();
     if(di&&df&&di>df){var tmp=inizio;inizio=fine;fine=tmp;}
-    return {id:String(row.id),clientId:row.client_id||('legacy-'+row.id),tipo:'noleggio',titolo:row.titolo,inizio:inizio,fine:fine,creatoIl:row.created_at||row.updated_at||'',stato:row.stato||'confermato',location:row.location||'',citta:row.citta||'',referente:row.referente||'',telefono:row.telefono||'',note:row.note||'',bolla_path:row.bolla_path||'',ddt_path:row.ddt_path||'',vario_path:row.vario_path||'',allegatiBolla:mapFileList(row.bolla_url||row.bolla),allegatiDDT:mapFileList(row.ddt_url||row.ddt),allegatiVario:mapFileList(row.vario_url||row.vario)};
+    return {id:String(row.id),clientId:row.client_id||('legacy-'+row.id),tipo:'noleggio',titolo:row.titolo,inizio:inizio,fine:fine,creatoIl:row.created_at||row.updated_at||'',stato:row.stato||'confermato',location:row.location||'',citta:row.citta||'',referente:row.referente||'',telefono:row.telefono||'',note:row.note||'',bolla_path:row.bolla_path||'',ddt_path:row.ddt_path||'',vario_path:row.vario_path||'',allegatiBolla:mapRentalAttachment(row.bolla_url||row.bolla,row.bolla_path,row.bolla_mime,row.bolla),allegatiDDT:mapRentalAttachment(row.ddt_url||row.ddt,row.ddt_path,row.ddt_mime,row.ddt),allegatiVario:mapRentalAttachment(row.vario_url||row.vario,row.vario_path,row.vario_mime,row.vario)};
   }
   async function purgeExpiredAttachments(){
     if(!sb)return;
@@ -6958,6 +6978,7 @@ window.mostraPopupBenvenuto=function(){
     finally{ syncing=false; }
   }
   window.ergoSupabaseLoad = loadSupabase;
+  if(!window.ergoProductPhotoRefreshTimer)window.ergoProductPhotoRefreshTimer=window.setInterval(refreshProductPhotoUrls,50*60*1000);
   /* Conservazione permanente: nessuna pulizia automatica di eventi, noleggi o allegati. */
   wait(async function(){await loadSupabase();},120);
 
