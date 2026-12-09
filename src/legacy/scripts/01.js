@@ -655,16 +655,15 @@ async function leggiAllegati(inputId,folder){
  const risultati=[];
  for(const f of files){
   try{
-   const filePronto=await ottimizzaAllegato(f);
    if(window.ergoSupabaseUpload){
-    const uploaded=await window.ergoSupabaseUpload(filePronto,folder||'allegati_noleggi');
+    const uploaded=await window.ergoSupabaseUpload(f,folder||'allegati_noleggi');
     if(uploaded){
-     risultati.push({nome:f.name,nome_file:f.name,mime:filePronto.type||f.type||'application/octet-stream',size:filePronto.size,url:uploaded.url,path:uploaded.path,bucket:uploaded.bucket,caricato_il:new Date().toISOString()});
+     risultati.push({nome:f.name,nome_file:f.name,mime:f.type||'application/octet-stream',size:f.size,url:uploaded.url,path:uploaded.path,bucket:uploaded.bucket,caricato_il:new Date().toISOString()});
      continue;
     }
    }
-   const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=e=>resolve(e.target.result);r.onerror=reject;r.readAsDataURL(filePronto)});
-   risultati.push({nome:f.name,nome_file:f.name,mime:filePronto.type||f.type||'application/octet-stream',size:filePronto.size,data:data,caricato_il:new Date().toISOString()});
+   const data=await new Promise((resolve,reject)=>{const r=new FileReader();r.onload=e=>resolve(e.target.result);r.onerror=reject;r.readAsDataURL(f)});
+   risultati.push({nome:f.name,nome_file:f.name,mime:f.type||'application/octet-stream',size:f.size,data:data,caricato_il:new Date().toISOString()});
   }catch(e){console.warn('Allegato non caricato',f.name,e)}
  }
  return risultati;
@@ -928,53 +927,6 @@ function comprimiFoto(file){
   reader.onerror=reject;
   reader.readAsDataURL(file);
  });
-}
-/* ============================================================
-   COMPRESSIONE ALLEGATI — immagini prima dell'upload
-   I PDF restano PDF: non vengono trasformati in immagini per
-   non perdere testo, pagine o leggibilità.
-   ============================================================ */
-function comprimiImmagineAllegato(file){
- return new Promise((resolve,reject)=>{
-  if(!file||!/^image\//i.test(file.type||'')){resolve(file);return}
-  const reader=new FileReader();
-  reader.onload=e=>{
-   const img=new Image();
-   img.onload=()=>{
-    const maxLato=1800;
-    let w=img.width,h=img.height;
-    if(w>maxLato||h>maxLato){
-     if(w>h){h=Math.round(h*maxLato/w);w=maxLato}
-     else{w=Math.round(w*maxLato/h);h=maxLato}
-    }
-    const canvas=document.createElement('canvas');
-    canvas.width=w;canvas.height=h;
-    const ctx=canvas.getContext('2d');
-    ctx.fillStyle='#fff';ctx.fillRect(0,0,w,h);ctx.drawImage(img,0,0,w,h);
-    const qualita=[0.82,0.72,0.62,0.52,0.44];
-    let dataUrl=canvas.toDataURL('image/jpeg',qualita[0]);
-    let idx=0;
-    while(dataUrl.length/1.37/1024>220&&idx<qualita.length-1){
-     idx++;dataUrl=canvas.toDataURL('image/jpeg',qualita[idx]);
-    }
-    const raw=atob(dataUrl.split(',')[1]||'');
-    const bytes=new Uint8Array(raw.length);
-    for(let i=0;i<raw.length;i++)bytes[i]=raw.charCodeAt(i);
-    const base=String(file.name||'allegato').replace(/\.[^.]+$/,'')||'allegato';
-    const ottimizzato=new File([bytes],base+'.jpg',{type:'image/jpeg',lastModified:Date.now()});
-    resolve(ottimizzato.size<file.size?ottimizzato:file);
-   };
-   img.onerror=()=>resolve(file);
-   img.src=e.target.result;
-  };
-  reader.onerror=reject;reader.readAsDataURL(file);
- });
-}
-async function ottimizzaAllegato(file){
- if(!file)return file;
- if(/^image\//i.test(file.type||''))return await comprimiImmagineAllegato(file);
- if(file.type==='application/pdf'&&window.ergoOptimizePdf)return await window.ergoOptimizePdf(file);
- return file;
 }
 /* ============================================================
    MODALE NUOVO / MODIFICA PRODOTTO
@@ -6847,28 +6799,17 @@ window.mostraPopupBenvenuto=function(){
   };
   /* Gli URL firmati durano solo un'ora: non vengono mai riutilizzati
      per anteprime o download successivi. Il path Storage è la fonte stabile. */
-  function attachmentStorageRef(allegato){
-    if(!allegato)return {bucket:'allegati_noleggi',path:''};
-    var bucket=allegato.bucket||allegato.storage_bucket||'allegati_noleggi';
-    var path=allegato.path||allegato.storage_path||allegato.object_path||allegato.file_path||'';
-    if(path)return {bucket:bucket,path:String(path).replace(/^\/+/, '')};
-    var raw=allegato.url||allegato.url_file||allegato.download_url||'';
-    if(!raw||/^data:/i.test(String(raw)))return {bucket:bucket,path:''};
-    try{
-      var parsed=new URL(raw),parts=parsed.pathname.split('/'),marker=parts.indexOf('object');
-      if(marker>=0&&parts[marker+1]&&(parts[marker+1]==='sign'||parts[marker+1]==='public'||parts[marker+1]==='authenticated')){
-        var b=decodeURIComponent(parts[marker+2]||'');
-        var p=parts.slice(marker+3).join('/');
-        if(b&&p)return {bucket:b,path:decodeURIComponent(p)};
-      }
-    }catch(e){}
-    return {bucket:bucket,path:''};
-  }
   window.ergoRefreshAttachmentUrl = async function(allegato){
     if(!allegato) return allegato;
     if(allegato.data && String(allegato.data).indexOf('data:')===0) return allegato;
     if(!sb) return allegato;
-    var ref=attachmentStorageRef(allegato),bucket=ref.bucket,path=ref.path;
+    var bucket=allegato.bucket||'allegati_noleggi',path=allegato.path||'';
+    if(!path&&allegato.url){
+      try{
+        var parsed=new URL(allegato.url),match=parsed.pathname.match(/\/storage\/v1\/object\/(?:sign|public)\/([^/]+)\/(.+)$/);
+        if(match){bucket=decodeURIComponent(match[1])||bucket;path=decodeURIComponent(match[2]);}
+      }catch(e){}
+    }
     if(!path){if(allegato.url)return allegato;throw new Error('ALLEGATO_PATH_MANCANTE');}
     allegato.path=path;allegato.bucket=bucket;
     var signed=await sb.storage.from(bucket).createSignedUrl(path,3600);
@@ -6923,7 +6864,7 @@ window.mostraPopupBenvenuto=function(){
       var name=a.nome_file||a.nome||'allegato';
       var url=a.url||a.data||' ';url=url.trim();
       /* Il path è stabile; l’URL firmato può scadere e viene rigenerato on-demand. */
-      return {nome:name,nome_file:name,mime:a.mime||'application/octet-stream',size:a.size||0,url:url,data:a.data&&String(a.data).startsWith('data:')?a.data:'',path:a.path||a.storage_path||a.object_path||a.file_path||'',bucket:a.bucket||a.storage_bucket||'allegati_noleggi',caricato_il:a.caricato_il||'',letto:a.letto===true};
+      return {nome:name,nome_file:name,mime:a.mime||'application/octet-stream',size:a.size||0,url:url,data:a.data&&String(a.data).startsWith('data:')?a.data:'',path:a.path||'',bucket:a.bucket||'allegati_noleggi',caricato_il:a.caricato_il||'',letto:a.letto===true};
     });
   }
   function mapRentalAttachment(value,path,mime,name){
@@ -6974,10 +6915,28 @@ window.mostraPopupBenvenuto=function(){
     return {id:String(row.id),clientId:row.client_id||('legacy-'+row.id),tipo:'noleggio',titolo:row.titolo,inizio:inizio,fine:fine,creatoIl:row.created_at||row.updated_at||'',stato:row.stato||'confermato',location:row.location||'',citta:row.citta||'',referente:row.referente||'',telefono:row.telefono||'',note:row.note||'',bolla_path:row.bolla_path||'',ddt_path:row.ddt_path||'',vario_path:row.vario_path||'',allegatiBolla:mapRentalAttachment(row.bolla_url||row.bolla,row.bolla_path,row.bolla_mime,row.bolla),allegatiDDT:mapRentalAttachment(row.ddt_url||row.ddt,row.ddt_path,row.ddt_mime,row.ddt),allegatiVario:mapRentalAttachment(row.vario_url||row.vario,row.vario_path,row.vario_mime,row.vario)};
   }
   async function purgeExpiredAttachments(){
-    /* Gli allegati sono permanenti: non cancellare mai file o riferimenti in
-       base all'età dell'evento/noleggio. Gli URL firmati possono scadere, ma
-       vengono rigenerati al momento dell'apertura tramite il path Storage. */
-    return;
+    if(!sb)return;
+    var now=Date.now(), last=Number(localStorage.getItem('ergo_cleanup_at')||0);
+    if(now-last<24*60*60*1000)return;
+    try{
+      var evs=await sb.from('eventi_catering').select('id,data,allegati_tutti,allegati_sala,allegati_cucina,allegati_magazzino,allegati_privati');
+      for(const e of (evs.data||[])){
+        if(!e.data || new Date(e.data).getTime()+7*86400000>now)continue;
+        var cols=['allegati_tutti','allegati_sala','allegati_cucina','allegati_magazzino','allegati_privati'], paths=[];
+        cols.forEach(function(c){parseJsonList(e[c]).forEach(function(a){if(a.path)paths.push({bucket:a.bucket||'allegati_noleggi',path:a.path});});});
+        for(const g of ['allegati_noleggi','immagini_prodotti']){var gp=paths.filter(function(x){return x.bucket===g}).map(function(x){return x.path});if(gp.length)await sb.storage.from(g).remove(gp);}
+        var empty={};cols.forEach(function(c){empty[c]=[]});await sb.from('eventi_catering').update(empty).eq('id',e.id);
+      }
+      var nls=await sb.from('noleggi').select('id,fine,bolla_url,ddt_url,vario_url');
+      for(const n of (nls.data||[])){
+        if(!n.fine || new Date(n.fine).getTime()+30*86400000>now)continue;
+        var files=[['bolla_path',n.bolla_path],['ddt_path',n.ddt_path],['vario_path',n.vario_path]];
+        var paths=files.map(function(x){return x[1]||''}).filter(function(x){return x && !/^https?:/.test(x)});
+        if(paths.length)await sb.storage.from('allegati_noleggi').remove(paths);
+        await sb.from('noleggi').update({bolla_url:null,ddt_url:null,vario_url:null,bolla_path:null,ddt_path:null,vario_path:null,bolla_dati_b64:null,ddt_dati_b64:null,vario_dati_b64:null}).eq('id',n.id);
+      }
+      originalSetItem.call(localStorage,'ergo_cleanup_at',String(now));
+    }catch(e){console.warn('Pulizia allegati rinviata',e)}
   }
   async function loadSupabase(){
     if(!sb) return;
