@@ -377,7 +377,7 @@ function app(){
   <main class="main">
    <header class="topbar">
     <button class="mobile-btn" id="mm">☰</button>
-    <div class="crumb"><span>Gestionale</span><span>/</span><strong>${titolo}</strong></div>
+    <div class="crumb" style="${view==='conteggi'?'display:none':''}"><span>Gestionale</span><span>/</span><strong>${titolo}</strong></div>
     <div style="display:flex;gap:12px;align-items:center">
      ${isAdminLikeRole(user.ruolo)?`<button class="assistant-mode-toggle" id="assistant-mode-toggle" type="button" aria-label="Cambia visualizzazione assistente">${ergoAssistantMode==='popup'?'Popup':'Assistente'}</button>`:''}
      <button class="install-app-btn" id="install-app" type="button" title="Installa il gestionale come app" aria-label="Installa il gestionale come app">⇩ <span>Installa app</span></button>
@@ -1381,11 +1381,12 @@ function modaleUtente(username){
    </select>
   </div>
   <div class="divisore-modale">🔑 Password</div>
-  <div class="campo"><label>${modifica?'Nuova password (lascia vuoto per non cambiare)':'Password *'}</label><input id="usr-pass" type="password" value=""></div>
-  <div class="campo"><label>Conferma password</label><input id="usr-pass2" type="password" value=""></div>
+  <div class="campo"><label>${modifica?'Nuova password (lascia vuoto per non cambiare)':'Password *'}</label><div style="display:flex;gap:8px;align-items:center"><input id="usr-pass" type="password" value="" autocomplete="new-password" style="flex:1"><button type="button" class="btn-mini" data-toggle-password="usr-pass">Mostra</button></div>${modifica?'<small style="display:block;color:#718096;margin-top:6px">La password attuale non può essere visualizzata: Supabase la conserva in forma protetta.</small>':''}</div>
+  <div class="campo"><label>Conferma password</label><div style="display:flex;gap:8px;align-items:center"><input id="usr-pass2" type="password" value="" autocomplete="new-password" style="flex:1"><button type="button" class="btn-mini" data-toggle-password="usr-pass2">Mostra</button></div></div>
  `;
  document.getElementById('d-foot').innerHTML=`<button class="btn-ghost" onclick="chiudiDrawer()">Annulla</button><button class="btn-primary" id="usr-salva">💾 Salva</button>`;
  d.classList.add('open');bg.classList.add('open');
+ d.querySelectorAll('[data-toggle-password]').forEach(btn=>{btn.onclick=()=>{const input=document.getElementById(btn.dataset.togglePassword);if(!input)return;const vis=input.type==='text';input.type=vis?'password':'text';btn.textContent=vis?'Mostra':'Nascondi'}});
  document.getElementById('d-close').onclick=chiudiDrawer;
  bg.onclick=chiudiDrawer;
  document.getElementById('usr-salva').onclick=async()=>{
