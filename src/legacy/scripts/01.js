@@ -87,7 +87,7 @@ async function installaGestionale(){
  else alert(testo.replace(/<[^>]+>/g,''));
 }
 async function cambiaModalitaAssistente(){
- if(!user||user.ruolo!=='Amministratore')return;
+ if(!user||!isAdminLikeRole(user.ruolo))return;
  const token=sessionStorage.getItem('ergo_session_token')||'';
  if(!token){alert('❌ Sessione non valida. Esci e accedi nuovamente prima di cambiare la modalità assistente.');return;}
  const nuova=ergoAssistantMode==='popup'?'classic':'popup';
@@ -110,17 +110,20 @@ const R=document.getElementById('root');
 /* ============================================================
    NAV
    ============================================================ */
+function isAdminLikeRole(ruolo){return ruolo==='Amministratore'||ruolo==='Amministratore Scardaci'}
 const NAV=[
- {id:'dashboard',label:'Panoramica',icon:'◈',r:['Amministratore','Wedding','Cucina','Sala','Magazzino','Magazzino2']},
- {id:'calendario',label:'Calendario',icon:'▦',r:['Amministratore','Wedding','Cucina','Sala','Magazzino','Magazzino2']},
- {id:'inventario',label:'Inventario',icon:'◆',r:['Amministratore','Magazzino','Magazzino2']},
- {id:'liste',label:'Lista Attrezzature',icon:'✦',r:['Amministratore']},
- {id:'ruoli',label:'Ruoli',icon:'👥',r:['Amministratore']},
+ {id:'dashboard',label:'Panoramica',icon:'◈',r:['Amministratore','Amministratore Scardaci','Wedding','Cucina','Sala','Magazzino','Magazzino2']},
+ {id:'calendario',label:'Calendario',icon:'▦',r:['Amministratore','Amministratore Scardaci','Wedding','Cucina','Sala','Magazzino','Magazzino2']},
+ {id:'inventario',label:'Inventario',icon:'◆',r:['Amministratore','Amministratore Scardaci','Magazzino','Magazzino2']},
+ {id:'liste',label:'Lista Attrezzature',icon:'✦',r:['Amministratore','Amministratore Scardaci']},
+ {id:'ruoli',label:'Ruoli',icon:'👥',r:['Amministratore','Amministratore Scardaci']},
  {id:'conteggi',label:'Conteggi',icon:'▣',r:['Amministratore']}
 ];
 
 
 (function(){var st=document.createElement('style');st.textContent='.conteggi-nav-wrap{width:100%;margin-bottom:4px}.conteggi-subnav{display:grid;gap:3px;margin:4px 4px 8px 10px;padding:7px 6px 7px 9px;border-left:2px solid #d7e4f5;background:#f7f9fc;border-radius:0 12px 12px 0}.conteggi-subnav button{display:flex;align-items:center;gap:9px;width:100%;min-height:32px;border:0;background:transparent;color:#718096;text-align:left;padding:7px 10px;border-radius:8px;font-size:11px;font-weight:600;cursor:pointer;transition:background .16s,color .16s,transform .16s}.conteggi-subnav button:hover{background:#edf3fa;color:#244d83;transform:translateX(1px)}.conteggi-subnav button.active{background:#e6effb;color:#083278;font-weight:800;box-shadow:inset 3px 0 #2365c7}.conteggi-sub-icon{width:15px;color:#9aabc0;text-align:center;font-size:11px}.conteggi-subnav button.active .conteggi-sub-icon{color:#2365c7}.conteggi-chevron{font-size:12px;color:inherit}';document.head.appendChild(st)})();
+
+let conteggiSaveTimer=null;window.addEventListener('message',async function(e){const frame=document.getElementById('conteggi-frame');if(!e.data||!e.source||!frame||e.source!==frame.contentWindow||e.origin!==location.origin||!user||user.ruolo!=='Amministratore')return;if(e.data.type==='conteggi-load-request'){try{const dati=await window.ergoSupabaseConteggiLoad();e.source.postMessage({type:'conteggi-load',payload:dati||{}},e.origin||location.origin)}catch(err){console.warn('Caricamento Conteggi remoto non riuscito',err)}}if(e.data.type==='conteggi-save'){clearTimeout(conteggiSaveTimer);const payload=e.data.payload;conteggiSaveTimer=setTimeout(async function(){try{await window.ergoSupabaseConteggiSave(payload||{})}catch(err){console.warn('Salvataggio Conteggi remoto non riuscito',err)}},450)}});
 
 /* ============================================================
    UTILITÀ TESTO
@@ -376,7 +379,7 @@ function app(){
     <button class="mobile-btn" id="mm">☰</button>
     <div class="crumb"><span>Gestionale</span><span>/</span><strong>${titolo}</strong></div>
     <div style="display:flex;gap:12px;align-items:center">
-     ${user.ruolo==='Amministratore'?`<button class="assistant-mode-toggle" id="assistant-mode-toggle" type="button" aria-label="Cambia visualizzazione assistente">${ergoAssistantMode==='popup'?'Popup':'Assistente'}</button>`:''}
+     ${isAdminLikeRole(user.ruolo)?`<button class="assistant-mode-toggle" id="assistant-mode-toggle" type="button" aria-label="Cambia visualizzazione assistente">${ergoAssistantMode==='popup'?'Popup':'Assistente'}</button>`:''}
      <button class="install-app-btn" id="install-app" type="button" title="Installa il gestionale come app" aria-label="Installa il gestionale come app">⇩ <span>Installa app</span></button>
      <div class="user"><span class="avatar">${user.iniziali}</span><span>${user.nome}</span></div>
     </div>
@@ -674,7 +677,7 @@ async function leggiAllegati(inputId,folder){
    ============================================================ */
 function apriModaleEvento(){
  const oggi=new Date().toISOString().slice(0,10);
- const isAdmin=user.ruolo==='Amministratore';
+ const isAdmin=isAdminLikeRole(user.ruolo);
  const d=document.getElementById('d-panel'),bg=document.getElementById('d-bg');
  document.getElementById('d-eyebrow').textContent='Nuovo evento';
  document.getElementById('d-titolo').textContent='📅 Crea Evento Catering';
@@ -754,8 +757,8 @@ function generaNotifNoleggio(nl){
    DRAWER EVENTO / NOLEGGIO
    ============================================================ */
 function puoModTipo(tipo){
- if(tipo==='evento')return user.ruolo==='Amministratore'||user.ruolo==='Wedding';
- return user.ruolo==='Amministratore'||user.ruolo==='Magazzino2';
+ if(tipo==='evento')return isAdminLikeRole(user.ruolo)||user.ruolo==='Wedding';
+ return isAdminLikeRole(user.ruolo)||user.ruolo==='Magazzino2';
 }
 
 function raccogliAllegatiEnt(tipo,ent,vediB,vediD,vediV){
@@ -951,7 +954,7 @@ function apriModaleProdotto(prod){
   </div>
   <div class="campo-2">
    <div class="campo"><label>Quantità</label><input id="pr-qta" type="number" min="0" value="${p.quantita||''}" placeholder="Es. 100"></div>
-   ${user&&user.ruolo==='Amministratore'?`<div class="campo"><label>Quantità minima</label><input id="pr-qta-min" type="number" min="0" value="${Number(p.quantitaMinima||0)}" placeholder="Es. 50"></div>`:''}
+   ${user&&isAdminLikeRole(user.ruolo)?`<div class="campo"><label>Quantità minima</label><input id="pr-qta-min" type="number" min="0" value="${Number(p.quantitaMinima||0)}" placeholder="Es. 50"></div>`:''}
   </div>
   <div class="campo-2"><div class="campo"><label>Posizione</label><input id="pr-pos" value="${(p.posizione||'').replace(/"/g,'&quot;')}" placeholder="Es. A1"></div><div class="campo"><label>Prezzo (€)</label><input id="pr-prezzo" type="text" inputmode="decimal" autocomplete="off" value="${p.prezzo?Number(p.prezzo).toFixed(2).replace('.',','):''}" placeholder="Es. 12,50"></div></div>
   <div class="campo"><label>Note (opzionale)</label><textarea id="pr-note" placeholder="Note visibili nella scheda prodotto...">${(p.note||'').replace(/</g,'&lt;')}</textarea></div>
@@ -961,7 +964,7 @@ function apriModaleProdotto(prod){
   <div class="campo-2"><div class="campo"><label>Materiale</label><input id="pr-mat" value="${(scheda.materiale||'').replace(/"/g,'&quot;')}"></div><div class="campo"><label>Colore</label><input id="pr-col" value="${(scheda.colore||'').replace(/"/g,'&quot;')}"></div></div>
   <div class="campo"><label>Dimensione</label><input id="pr-dim" value="${(scheda.dimensione||'').replace(/"/g,'&quot;')}"></div>
   <div class="campo"><label>Note tecniche</label><textarea id="pr-nt">${(scheda.note||'').replace(/</g,'&lt;')}</textarea></div>
-  ${user&&user.ruolo==='Amministratore'?`<div class="admin-purchase-section"><div class="admin-purchase-title">🔒 Dati acquisto</div><div class="campo"><label>Fornitore</label><input id="pr-fornitore" value="${(p.fornitore||'').replace(/"/g,'&quot;')}" placeholder="Es. Fornitore Srl"></div><div class="campo"><label>Costo d’acquisto (€)</label><input id="pr-costo-acquisto" type="text" inputmode="decimal" autocomplete="off" value="${p.costoAcquisto?Number(p.costoAcquisto).toFixed(2).replace('.',','):''}" placeholder="Es. 8,50"></div></div>`:''}
+  ${user&&isAdminLikeRole(user.ruolo)?`<div class="admin-purchase-section"><div class="admin-purchase-title">🔒 Dati acquisto</div><div class="campo"><label>Fornitore</label><input id="pr-fornitore" value="${(p.fornitore||'').replace(/"/g,'&quot;')}" placeholder="Es. Fornitore Srl"></div><div class="campo"><label>Costo d’acquisto (€)</label><input id="pr-costo-acquisto" type="text" inputmode="decimal" autocomplete="off" value="${p.costoAcquisto?Number(p.costoAcquisto).toFixed(2).replace('.',','):''}" placeholder="Es. 8,50"></div></div>`:''}
   </div>
  `;
  document.getElementById('d-foot').innerHTML=`<button class="btn-ghost" onclick="chiudiDrawer()">Annulla</button><button class="btn-primary" id="pr-salva">💾 ${modifica?'Salva':'Aggiungi'}</button>`;
@@ -1030,12 +1033,12 @@ async function salvaProdotto(modifica,p,nuovaFoto){
   codice,nome,categoria:categorie.join(', '),
   quantita:parseInt(document.getElementById('pr-qta').value)||0,
   quantitaIniziale:modifica&&p.quantitaIniziale!==undefined&&p.quantitaIniziale!==null?Number(p.quantitaIniziale):(parseInt(document.getElementById('pr-qta').value)||0),
-  quantitaMinima:(user&&user.ruolo==='Amministratore'&&document.getElementById('pr-qta-min'))?Math.max(0,parseInt(document.getElementById('pr-qta-min').value)||0):Number(p.quantitaMinima||0),
+  quantitaMinima:(user&&isAdminLikeRole(user.ruolo)&&document.getElementById('pr-qta-min'))?Math.max(0,parseInt(document.getElementById('pr-qta-min').value)||0):Number(p.quantitaMinima||0),
   posizione:document.getElementById('pr-pos').value.trim(),
   prezzo:(parseFloat(String(document.getElementById('pr-prezzo').value||'').replace(',','.'))||0),
   prezzoIniziale:modifica&&p.prezzoIniziale!==undefined&&p.prezzoIniziale!==null?Number(p.prezzoIniziale):(parseFloat(String(document.getElementById('pr-prezzo').value||'').replace(',','.'))||0),
-  fornitore:(user&&user.ruolo==='Amministratore'&&document.getElementById('pr-fornitore'))?document.getElementById('pr-fornitore').value.trim():String(p.fornitore||''),
-  costoAcquisto:(user&&user.ruolo==='Amministratore'&&document.getElementById('pr-costo-acquisto'))?(parseFloat(String(document.getElementById('pr-costo-acquisto').value||'').replace(',','.'))||0):Number(p.costoAcquisto||0),
+  fornitore:(user&&isAdminLikeRole(user.ruolo)&&document.getElementById('pr-fornitore'))?document.getElementById('pr-fornitore').value.trim():String(p.fornitore||''),
+  costoAcquisto:(user&&isAdminLikeRole(user.ruolo)&&document.getElementById('pr-costo-acquisto'))?(parseFloat(String(document.getElementById('pr-costo-acquisto').value||'').replace(',','.'))||0):Number(p.costoAcquisto||0),
   createdAt:p.createdAt||new Date().toISOString(),
   updatedAt:new Date().toISOString(),
   note:document.getElementById('pr-note').value,
@@ -1126,7 +1129,7 @@ let listaRicerca='',listaCategoria='Tutte',listaAttiva=false;
 function lista(el,conReset){
  // Una nuova apertura parte vuota; i rerender interni conservano il filtro selezionato.
  if(conReset!==false){listaRicerca='';listaCategoria='Tutte';listaAttiva=false;}
- const isAdmin=user.ruolo==='Amministratore';
+ const isAdmin=isAdminLikeRole(user.ruolo);
  if(!isAdmin){
   el.innerHTML='<div class="page"><p class="eyebrow">Sezione</p><h1 class="title">Accesso negato</h1></div>';
   return;
@@ -1315,7 +1318,7 @@ function coloreRuolo(r){
 }
 
 function ruoli(el){
- if(user.ruolo!=='Amministratore'){
+ if(!isAdminLikeRole(user.ruolo)){
   el.innerHTML='<div class="page"><p class="eyebrow">Sezione</p><h1 class="title">Accesso negato</h1></div>';
   return;
  }
@@ -1374,7 +1377,7 @@ function modaleUtente(username){
   <div class="campo"><label>Email</label><input id="usr-email" type="email" value="${(u.email||'').replace(/"/g,'&quot;')}"></div>
   <div class="campo"><label>Ruolo <span style="color:#dc2626">*</span></label>
    <select id="usr-ruolo" style="width:100%;padding:12px 14px;border:1.5px solid var(--line);border-radius:11px;font-size:.88rem;background:#fff">
-    ${['Amministratore','Cucina','Sala','Magazzino','Magazzino2'].map(r=>`<option value="${r}" ${u.ruolo===r?'selected':''}>${r}</option>`).join('')}
+    ${['Amministratore','Amministratore Scardaci','Cucina','Sala','Magazzino','Magazzino2'].map(r=>`<option value="${r}" ${u.ruolo===r?'selected':''}>${r}</option>`).join('')}
    </select>
   </div>
   <div class="divisore-modale">🔑 Password</div>
@@ -1488,7 +1491,7 @@ else{login();}
   /* === FIX CAMPI OSPITI/BAMBINI/STAFF === */
 function apriModaleEventoCampi(){
  const oggi=new Date().toISOString().slice(0,10);
- const isAdmin=user.ruolo==='Amministratore';
+ const isAdmin=isAdminLikeRole(user.ruolo);
  const d=document.getElementById('d-panel'),bg=document.getElementById('d-bg');
  document.getElementById('d-eyebrow').textContent='Nuovo evento';
  document.getElementById('d-titolo').textContent='📅 Crea Evento Catering';
@@ -1667,8 +1670,8 @@ function inv(el){
   const matchTxt=invRicerca.trim()?testoProdottoEsatto(invRicerca,p):true;
   return matchCat&&matchTxt&&corrispondeFiltroScorta(p);
  });
- const isAdmin=user.ruolo==='Amministratore';
- const vedePrezzo=user.ruolo==='Amministratore'||user.ruolo==='Magazzino2';
+ const isAdmin=isAdminLikeRole(user.ruolo);
+ const vedePrezzo=isAdminLikeRole(user.ruolo)||user.ruolo==='Magazzino2';
  el.innerHTML=`<div class="page">
   <div style="margin-bottom:20px"><p class="eyebrow">Catalogo</p><h1 class="title">Inventario</h1><p class="lede">${catalogoAttivo?filtrati.length:tutti.length} prodott${(catalogoAttivo?filtrati.length:tutti.length)===1?'o':'i'} ${catalogoAttivo?'trovati':'presenti in inventario'}${invRicerca?' per "'+invRicerca+'"':''}</p></div>
   <div class="inv-toolbar">
@@ -1768,7 +1771,7 @@ function inv(el){
    ============================================================ */
 function apriDrawerEnt(tipo,obj){
  const d=document.getElementById('d-panel'),bg=document.getElementById('d-bg');
- const isAdmin=user.ruolo==='Amministratore';
+ const isAdmin=isAdminLikeRole(user.ruolo);
  const isWedding=user.ruolo==='Wedding';
  const isMag2=user.ruolo==='Magazzino2';
  const isMag1=user.ruolo==='Magazzino';
@@ -1954,7 +1957,7 @@ function labelMeteo(code){
 
 function apriModaleEventoCitta(){
  const oggi=new Date().toISOString().slice(0,10);
- const isAdmin=user.ruolo==='Amministratore';
+ const isAdmin=isAdminLikeRole(user.ruolo);
  const d=document.getElementById('d-panel'),bg=document.getElementById('d-bg');
  document.getElementById('d-eyebrow').textContent='Nuovo evento';
  document.getElementById('d-titolo').textContent='📅 Crea Evento Catering';
@@ -2046,7 +2049,7 @@ apriModaleEvento=apriModaleEventoCitta;
 /* Sovrascrivo apriModaleNoleggio per aggiungere campo Città */
 function apriModaleNoleggio(){
  const oggi=new Date().toISOString().slice(0,10);
- const isAdmin=user.ruolo==='Amministratore';
+ const isAdmin=isAdminLikeRole(user.ruolo);
  const isMag2=user.ruolo==='Magazzino2';
  const vediBolla=isAdmin||isMag2;
  const d=document.getElementById('d-panel'),bg=document.getElementById('d-bg');
@@ -2258,7 +2261,7 @@ function apriSchedaProd(p){
   if(v&&v.trim())righe+=`<div style="display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px dashed #c9dcf0;font-size:.85rem"><span style="color:#6b778c;font-weight:600">${k}</span><span style="color:#344054;font-weight:700;text-align:right">${v}</span></div>`;
  });
  if(scheda.note&&scheda.note.trim())righe+=`<div style="padding:10px 0 0"><span style="color:#6b778c;font-weight:600;font-size:.7rem;text-transform:uppercase;letter-spacing:.08em">Note tecniche</span><div style="color:#526783;font-size:.85rem;line-height:1.5;margin-top:6px">${scheda.note}</div></div>`;
- const acquisto=user&&user.ruolo==='Amministratore'?`<div class="admin-acquisto"><div class="admin-acquisto-title">🔒 Dati acquisto · solo Amministratore</div><div><span>Fornitore</span><strong>${escapeHtml(p.fornitore||'—')}</strong></div><div><span>Costo d’acquisto</span><strong>€ ${(Number(p.costoAcquisto)||0).toFixed(2).replace('.',',')}</strong></div><div><span>Quantità minima</span><strong>${Number(p.quantitaMinima)||0}</strong></div></div>`:'';
+ const acquisto=user&&isAdminLikeRole(user.ruolo)?`<div class="admin-acquisto"><div class="admin-acquisto-title">🔒 Dati acquisto · solo Amministratore</div><div><span>Fornitore</span><strong>${escapeHtml(p.fornitore||'—')}</strong></div><div><span>Costo d’acquisto</span><strong>€ ${(Number(p.costoAcquisto)||0).toFixed(2).replace('.',',')}</strong></div><div><span>Quantità minima</span><strong>${Number(p.quantitaMinima)||0}</strong></div></div>`:'';
  const tech=righe?`<div style="background:#f3f8ff;border:1px solid #d7e7fa;border-radius:12px;padding:14px;margin-top:14px"><div style="font-size:.68rem;text-transform:uppercase;letter-spacing:.12em;color:#083278;font-weight:800;margin-bottom:10px">📋 Scheda tecnica</div>${righe}</div>`:'<div style="background:#f8fafc;border:1px dashed #cbd5e1;border-radius:12px;padding:14px;margin-top:14px;text-align:center;color:#94a3b8;font-size:.8rem">Nessuna scheda tecnica</div>';
  const d=document.getElementById('d-panel'),bg=document.getElementById('d-bg');
  document.getElementById('d-eyebrow').textContent='Scheda tecnica';
@@ -2269,7 +2272,7 @@ function apriSchedaProd(p){
   <div class="meta-grid"><div><small>Quantità attuale</small><strong>${cronQuantitaAttuale}</strong></div><div><small>Posizione</small><strong>${p.posizione||'—'}</strong></div></div>
   ${tech}
   ${acquisto}
-  <div class="prod-cronologia"><button type="button" class="btn-mini" id="prod-cronologia-btn">Cronologia</button><div id="prod-cronologia-box" hidden><div class="prod-cronologia-titolo">Valori nel tempo</div><div>Creato il <b>${cronDataCreazione}</b></div><div>Quantità iniziale <b>${cronQuantitaIniziale}</b></div><div>Quantità ultima modifica <b>${cronQuantitaAttuale}</b></div><div>Ultimo aggiornamento <b>${cronDataAggiornamento}</b></div>${user.ruolo==='Amministratore'?`<div>Prezzo iniziale <b>€ ${(Number(p.prezzoIniziale)||Number(p.prezzo)||0).toFixed(2)}</b></div>`:''}</div></div>
+  <div class="prod-cronologia"><button type="button" class="btn-mini" id="prod-cronologia-btn">Cronologia</button><div id="prod-cronologia-box" hidden><div class="prod-cronologia-titolo">Valori nel tempo</div><div>Creato il <b>${cronDataCreazione}</b></div><div>Quantità iniziale <b>${cronQuantitaIniziale}</b></div><div>Quantità ultima modifica <b>${cronQuantitaAttuale}</b></div><div>Ultimo aggiornamento <b>${cronDataAggiornamento}</b></div>${isAdminLikeRole(user.ruolo)?`<div>Prezzo iniziale <b>€ ${(Number(p.prezzoIniziale)||Number(p.prezzo)||0).toFixed(2)}</b></div>`:''}</div></div>
   <div style="background:#fff;border:1px solid var(--line);border-radius:12px;padding:14px;text-align:center;margin-top:14px">
    <div style="font-size:.68rem;text-transform:uppercase;letter-spacing:.12em;color:#083278;font-weight:800;margin-bottom:10px">🎫 QR Code prodotto</div>
    <canvas id="qr-canvas" width="180" height="180" style="display:block;margin:0 auto;border-radius:8px;border:1px solid var(--line)"></canvas>
@@ -3125,7 +3128,7 @@ function apriModaleInvioLista(){
 
 /* ============== MODIFICA EVENTO ============== */
 function apriModaleModificaEvento(ev){
- const isAdmin=user.ruolo==='Amministratore';
+ const isAdmin=isAdminLikeRole(user.ruolo);
  const dataIso=String(ev.data||ev.inizio||'').slice(0,10);
  const mt=String(ev.inizio||'').match(/T(\d{2}:\d{2})/);
  const ora=mt?mt[1]:'18:30';
@@ -3247,7 +3250,7 @@ function apriModaleModificaEvento(ev){
 
 /* ============== MODIFICA NOLEGGIO ============== */
 function apriModaleModificaNoleggio(nl){
- const isAdmin=user.ruolo==='Amministratore';
+ const isAdmin=isAdminLikeRole(user.ruolo);
  const isMag2=user.ruolo==='Magazzino2';
  const vediBolla=isAdmin||isMag2;
  const dataIso=new Date(nl.inizio).toISOString().slice(0,10);
@@ -3472,7 +3475,7 @@ function eventoNotificaValida(n,utente){
  if(!stessaData)return false;
  /* Un evento passato non deve riapparire come nuovo evento, ma una nota o un
     allegato appena aggiunti devono comunque arrivare al reparto interessato. */
- if(utente&&utente.ruolo!=='Amministratore'&&utente.ruolo!=='Wedding'&&dataEventoPassato(ev)){
+ if(utente&&!isAdminLikeRole(utente.ruolo)&&utente.ruolo!=='Wedding'&&dataEventoPassato(ev)){
   if(n.tipo==='evento')return false;
   const quando=new Date(n.quando||0).getTime();
   if(!quando||Date.now()-quando>48*60*60*1000)return false;
@@ -3480,7 +3483,7 @@ function eventoNotificaValida(n,utente){
  return true;
 }
 function sincronizzaNotificheDaStorico(utente){
- const rep=utente.ruolo==='Amministratore'?['tutti','sala','cucina','magazzino','admin']:(utente.ruolo==='Cucina'?['tutti','cucina']:utente.ruolo==='Sala'?['tutti','sala']:utente.ruolo==='Magazzino'?['tutti','magazzino']:['tutti']);
+ const rep=isAdminLikeRole(utente.ruolo)?['tutti','sala','cucina','magazzino','admin']:(utente.ruolo==='Cucina'?['tutti','cucina']:utente.ruolo==='Sala'?['tutti','sala']:utente.ruolo==='Magazzino'?['tutti','magazzino']:['tutti']);
  EVENTI.forEach(function(ev){
   /* La notifica di creazione viene ricostruita dai dati remoti, così un ruolo
      che accede da un altro browser non dipende dal localStorage dell'Admin. */
@@ -3507,9 +3510,9 @@ function notifichePerUtente(utente){
   }
   /* Gli aggiornamenti inviati dall'Admin a un reparto appartengono al destinatario,
      non devono tornare nella sua dashboard come se fossero notifiche ricevute. */
-  if(utente.ruolo==='Amministratore'&&n.reparto!=='admin'&&n.da&&String(n.da)===String(utente.nome))return false;
+  if(isAdminLikeRole(utente.ruolo)&&n.reparto!=='admin'&&n.da&&String(n.da)===String(utente.nome))return false;
   if(utente.ruolo==='Magazzino2')return n.tipo==='noleggio';
-  if(utente.ruolo!=='Amministratore'&&n.reparto==='admin')return false;
+  if(!isAdminLikeRole(utente.ruolo)&&n.reparto==='admin')return false;
   if((utente.ruolo==='Sala'||utente.ruolo==='Cucina')&&n.tipo==='noleggio')return false;
   return true;
  });
@@ -3721,7 +3724,7 @@ function generaNotificheEventoCompleto(ev,azione){
  }
 
  /* 6) Cartella privata Admin (solo admin) */
- if(user&&user.ruolo==='Amministratore'){
+ if(user&&isAdminLikeRole(user.ruolo)){
   if(ev.notePrivata&&ev.notePrivata.trim()){
    nuovi.push({
     id:'nf-'+Date.now()+'-np-'+Math.random().toString(36).slice(2,6),
@@ -3958,7 +3961,7 @@ function logAccesso(tipo,extra){
  if(_origDash){
   window.dash=function(el){
    const r=_origDash.apply(this,arguments);
-   if(user&&user.ruolo==='Amministratore'){
+   if(user&&isAdminLikeRole(user.ruolo)){
     setTimeout(()=>{
      const feed=el.querySelector('.feed');
      if(!feed||document.getElementById('log-accessi-section'))return;
@@ -4041,7 +4044,7 @@ document.addEventListener('click',function(e){
  const _origCal=window.cal;
  if(_origCal){
   window.cal=function(el){
-   if(user.ruolo==='Magazzino'||user.ruolo==='Wedding'||user.ruolo==='Amministratore'){
+   if(user.ruolo==='Magazzino'||user.ruolo==='Wedding'||isAdminLikeRole(user.ruolo)){
     calFiltro='tutti';
    }
    if(user.ruolo==='Sala'||user.ruolo==='Cucina'){
@@ -4626,7 +4629,7 @@ window.mostraToast=function(tipo,titolo,sottotitolo,durata){
     var vecchia=document.getElementById('log-accessi-section');
     if(vecchia)vecchia.remove();
     /* Crea quella nuova, compatta */
-    if(user&&user.ruolo==='Amministratore'){
+    if(user&&isAdminLikeRole(user.ruolo)){
      var feed=el.querySelector('.feed');
      if(!feed)return;
      var log=[];
@@ -4818,7 +4821,7 @@ window.aggiornaCardCorrente=function(){
  if(_origNotifRow){
   window.notifRow=function(n){
    /* Se l'utente è Admin e la notifica è stata creata da lui, nascondila */
-   if(user&&user.ruolo==='Amministratore'){
+   if(user&&isAdminLikeRole(user.ruolo)){
     var daChi=n.da||'';
     if(daChi.indexOf(user.nome)>=0||daChi.indexOf(user.username)>=0){
      return '';
@@ -4832,7 +4835,7 @@ window.aggiornaCardCorrente=function(){
  if(_origNotifUtente){
   window.notifichePerUtente=function(utente){
    var lista=_origNotifUtente.apply(this,arguments);
-   if(utente.ruolo==='Amministratore'){
+   if(isAdminLikeRole(utente.ruolo)){
     /* L'Admin non riceve come notifiche le proprie operazioni né le
        comunicazioni che invia ai reparti. L'unica eccezione operativa è
        un noleggio creato da Magazzino2. */
@@ -6663,7 +6666,7 @@ window.mostraPopupBenvenuto=function(){
   if(sb){try{setErgoSessionHeader(sessionStorage.getItem('ergo_session_token')||'')}catch(e){}}
   window.ergoSupabaseLogin=async function(username,password){if(!sb)throw new Error('Supabase non configurato');var r=await sb.rpc('ergo_login_username',{p_username:username,p_password:password});if(r.error)throw r.error;var row=(r.data||[])[0];if(!row)return null;setErgoSessionHeader(row.token);return {username:row.username,ruolo:row.ruolo,nome:row.nome,email:row.email||'',iniziali:(row.nome||row.username).split(' ').map(function(x){return x[0]}).slice(0,2).join('').toUpperCase()};};
   window.ergoSupabaseGetAssistantMode=async function(){if(!sb)return 'popup';var r=await sb.rpc('ergo_get_assistant_mode',{p_token:sessionStorage.getItem('ergo_session_token')||''});if(r.error)throw r.error;return r.data==='classic'?'classic':'popup';};
-  window.ergoSupabaseSetAssistantMode=async function(mode){if(!sb)throw new Error('Supabase non configurato');var r=await sb.rpc('ergo_set_assistant_mode',{p_token:sessionStorage.getItem('ergo_session_token')||'',p_mode:mode==='classic'?'classic':'popup'});if(r.error)throw r.error;return r.data;};
+  window.ergoSupabaseSetAssistantMode=async function(mode){if(!sb)throw new Error('Supabase non configurato');var r=await sb.rpc('ergo_set_assistant_mode',{p_token:sessionStorage.getItem('ergo_session_token')||'',p_mode:mode==='classic'?'classic':'popup'});if(r.error)throw r.error;return r.data;};window.ergoSupabaseConteggiLoad=async function(){if(!sb)throw new Error('Supabase non configurato');var r=await sb.rpc('ergo_conteggi_load',{p_token:sessionStorage.getItem('ergo_session_token')||''});if(r.error)throw r.error;return r.data||{};};window.ergoSupabaseConteggiSave=async function(dati){if(!sb)throw new Error('Supabase non configurato');var r=await sb.rpc('ergo_conteggi_save',{p_token:sessionStorage.getItem('ergo_session_token')||'',p_dati:dati||{}});if(r.error)throw r.error;return r.data;};
   window.ergoSupabaseBootstrap=async function(username,password,nome){if(!sb)throw new Error('Supabase non configurato');var r=await sb.rpc('ergo_bootstrap_admin',{p_username:username,p_password:password,p_nome:nome||'Amministratore'});if(r.error)throw r.error;return r.data;};
   window.ergoSupabaseBootstrapAvailable=async function(){if(!sb)return false;var r=await sb.rpc('ergo_bootstrap_available');if(r.error)throw r.error;return r.data===true;};
   window.ergoSupabaseListUsers=async function(){if(!sb) return [];var r=await sb.rpc('ergo_admin_list_users',{p_token:sessionStorage.getItem('ergo_session_token')||''});if(r.error)throw r.error;return r.data||[];};
@@ -7332,7 +7335,7 @@ window.mostraPopupBenvenuto=function(){
    if(!n||!rep.includes(n.reparto)||!eventoNotificaValida(n,utente))return false;
    /* Admin riceve solo nuovi noleggi creati da Magazzino2, mai le proprie
       creazioni/modifiche di eventi o note. */
-   if(utente.ruolo==='Amministratore'){
+   if(isAdminLikeRole(utente.ruolo)){
     if(n.tipo!=='noleggio')return false;
     var da=String(n.da||'').toLowerCase();
     return da.includes('magazzino2')||da.includes('simona')||da.includes('elena');
