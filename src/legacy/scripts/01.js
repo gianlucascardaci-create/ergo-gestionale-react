@@ -7601,7 +7601,6 @@ window.mostraPopupBenvenuto=function(){
       if(user&&user===activeUser&&user.ruolo==='Amministratore'&&!hasPendingConteggiWrites()&&(view==='conteggi'||conteggiCacheUsername===activeUser.username))await aggiornaConteggiCache(activeUser,true);
     }catch(err){
       console.warn('Aggiornamento automatico rinviato',err);
-      if(user===activeUser)window.ergoSupabaseReadOk=false;
     }finally{
       refreshInFlight=false;
       updateWarning();
