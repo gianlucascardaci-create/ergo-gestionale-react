@@ -53,6 +53,16 @@ function salvaSessionePersistente(utente){
  try{localStorage.setItem('ergo_sessione_persistente',JSON.stringify({user:utente,token:sessionStorage.getItem('ergo_session_token')||'',savedAt:Date.now()}));}catch(e){}
 }
 function cancellaSessionePersistente(){try{localStorage.removeItem('ergo_sessione_persistente');}catch(e){}}
+window.ergoHandleExpiredSession=function(err){
+ if(String(err&&err.message||'')!=='SESSION_EXPIRED')return false;
+ try{sessionStorage.removeItem('ergo_session_token')}catch(e){}
+ cancellaSessionePersistente();
+ user=null;
+ login();
+ var error=document.getElementById('e');
+ if(error)error.innerHTML='<div class="err">La sessione Supabase è scaduta. Accedi di nuovo per visualizzare i dati.</div>';
+ return true;
+};
 window.addEventListener('beforeinstallprompt',function(e){
  e.preventDefault();
  ergoInstallPrompt=e;
@@ -122,7 +132,7 @@ const NAV=[
 
 
 (function(){var st=document.createElement('style');st.textContent='.conteggi-nav-wrap{width:100%;margin-bottom:4px}.conteggi-subnav{display:grid;gap:3px;margin:4px 4px 8px 10px;padding:7px 6px 7px 9px;border-left:2px solid #d7e4f5;background:#f7f9fc;border-radius:0 12px 12px 0}.conteggi-subnav button{display:flex;align-items:center;gap:9px;width:100%;min-height:32px;border:0;background:transparent;color:#718096;text-align:left;padding:7px 10px;border-radius:8px;font-size:11px;font-weight:600;cursor:pointer;transition:background .16s,color .16s,transform .16s}.conteggi-subnav button:hover{background:#edf3fa;color:#244d83;transform:translateX(1px)}.conteggi-subnav button.active{background:#e6effb;color:#083278;font-weight:800;box-shadow:inset 3px 0 #2365c7}.conteggi-sub-icon{width:15px;color:#9aabc0;text-align:center;font-size:11px}.conteggi-subnav button.active .conteggi-sub-icon{color:#2365c7}.conteggi-chevron{font-size:12px;color:inherit}@media(max-width:700px){html,body,#root,.app,.main{max-width:100%;overflow-x:hidden}.conteggi-nav-wrap{position:relative;flex:0 0 auto;width:auto}.conteggi-nav-wrap .conteggi-subnav{position:static;display:none!important;grid-template-columns:1fr;gap:3px;margin:4px 0 8px;padding:6px 4px 6px 8px;box-shadow:none;z-index:auto}.conteggi-nav-wrap.menu-open .conteggi-subnav{display:grid!important}.conteggi-nav-wrap .conteggi-subnav button{min-height:40px;padding:9px 10px;white-space:normal}.conteggi-nav-wrap.menu-open{z-index:auto}}';document.head.appendChild(st)})();
-(function(){var st=document.createElement('style');st.textContent='.conteggi-nav-wrap .conteggi-subnav{display:grid!important;background:linear-gradient(180deg,#fff 0%,#f8fbff 100%);border:1px solid #e4ebf4;border-left:3px solid #9bb9e3;border-radius:12px;margin:6px 6px 10px 10px;padding:8px;gap:5px;box-shadow:0 8px 20px rgba(31,59,97,.08)}.conteggi-nav-wrap .conteggi-subnav button{min-height:36px;padding:8px 10px;border-radius:9px;font-size:12px;color:#55677f}.conteggi-nav-wrap .conteggi-subnav button.active{background:#e8f0fb;color:#153d75;box-shadow:inset 3px 0 #2365c7}.conteggi-nav-wrap .conteggi-sub-icon{display:grid;place-items:center;width:20px;height:20px;border-radius:6px;background:#eef3fa;color:#6680a2}.conteggi-nav-wrap .conteggi-subnav button.active .conteggi-sub-icon{background:#d5e5fa;color:#1b5bb0}@media(max-width:700px){.conteggi-nav-wrap .conteggi-subnav{min-width:190px;max-width:calc(100vw - 48px);margin:6px 0 10px;padding:9px;gap:6px;border-left:1px solid #e4ebf4;border-top:3px solid #9bb9e3;border-radius:12px;box-shadow:0 10px 24px rgba(31,59,97,.12)}.conteggi-nav-wrap.menu-open .conteggi-subnav{grid-template-columns:repeat(2,minmax(0,1fr))}.conteggi-nav-wrap .conteggi-subnav button{min-height:40px;padding:8px 9px;font-size:11px}}';document.head.appendChild(st)})();
+(function(){var st=document.createElement('style');st.textContent='.conteggi-nav-wrap .conteggi-subnav{display:grid!important;background:linear-gradient(180deg,#fff 0%,#f8fbff 100%);border:1px solid #e4ebf4;border-left:3px solid #9bb9e3;border-radius:12px;margin:6px 6px 10px 10px;padding:8px;gap:5px;box-shadow:0 8px 20px rgba(31,59,97,.08)}.conteggi-nav-wrap .conteggi-subnav button{min-height:36px;padding:8px 10px;border-radius:9px;font-size:12px;color:#55677f}.conteggi-nav-wrap .conteggi-subnav button.active{background:#e8f0fb;color:#153d75;box-shadow:inset 3px 0 #2365c7}.conteggi-nav-wrap .conteggi-sub-icon{display:grid;place-items:center;width:20px;height:20px;border-radius:6px;background:#eef3fa;color:#6680a2}.conteggi-nav-wrap .conteggi-subnav button.active .conteggi-sub-icon{background:#d5e5fa;color:#1b5bb0}@media(max-width:700px){.conteggi-nav-wrap .conteggi-subnav{min-width:190px;max-width:calc(100vw - 48px);margin:6px 0 10px;padding:9px;gap:6px;border-left:1px solid #e4ebf4;border-top:3px solid #9bb9e3;border-radius:12px;box-shadow:0 10px 24px rgba(31,59,97,.12)}.conteggi-nav-wrap.menu-open .conteggi-subnav{grid-template-columns:1fr}.conteggi-nav-wrap .conteggi-subnav button{min-height:40px;padding:8px 9px;font-size:11px}}';document.head.appendChild(st)})();
 
 let conteggiSaveTimer=null,conteggiPendingSave=null,conteggiSaveInFlight=null,conteggiSaveFrame=null,conteggiPendingChanged=false,conteggiPendingOperation='',conteggiModalVisible=false;window.ergoFlushConteggiSave=async function(){clearTimeout(conteggiSaveTimer);if(conteggiSaveInFlight)await conteggiSaveInFlight;if(!conteggiPendingSave)return true;var item=conteggiPendingSave;conteggiPendingSave=null;var changed=conteggiPendingChanged;conteggiPendingChanged=false;var operation=conteggiPendingOperation;conteggiPendingOperation='';var frame=conteggiSaveFrame;var task=window.ergoSupabaseConteggiSave(item);conteggiSaveInFlight=task;try{await task;if(frame)frame.postMessage({type:'conteggi-save-ok',changed:changed,operation:operation},location.origin);return true}catch(err){if(!conteggiPendingSave){conteggiPendingSave=item;conteggiPendingOperation=operation}conteggiPendingChanged=conteggiPendingChanged||changed;if(frame)frame.postMessage({type:'conteggi-save-error',changed:changed,operation:operation},location.origin);throw err}finally{if(conteggiSaveInFlight===task)conteggiSaveInFlight=null}};window.addEventListener('message',async function(e){const frame=document.getElementById('conteggi-frame');if(!e.data||!e.source||!frame||e.source!==frame.contentWindow||e.origin!==location.origin||!user||user.ruolo!=='Amministratore')return;if(e.data.type==='conteggi-height'){var h=Number(e.data.height);if(Number.isFinite(h))frame.style.height=Math.max(320,Math.min(100000,Math.ceil(h)))+'px';var modalOpen=!!e.data.modal;if(modalOpen&&!conteggiModalVisible){var bar=document.querySelector('.topbar'),rect=frame.getBoundingClientRect(),barHeight=bar?bar.getBoundingClientRect().height:0;window.scrollTo({top:Math.max(0,window.scrollY+rect.top-barHeight-12),behavior:'smooth'})}conteggiModalVisible=modalOpen;return}if(e.data.type==='conteggi-wheel'){var dy=Number(e.data.deltaY);if(Number.isFinite(dy)&&dy)window.scrollBy(0,dy);return}if(e.data.type==='conteggi-assistant'){const p=e.data.payload||{};if(typeof window.assistentePersonale==='function'){window.assistentePersonale({testo:String(p.testo||'Controlla i dati inseriti.'),negativo:p.negativo!==false,espressione:p.negativo===false?'azione':'attenzione',colore:p.negativo===false?'#3e765e':'#b91c1c',bottoni:[{label:'Chiudi',colore:p.negativo===false?'#3e765e':'#b91c1c'}],autoClose:false})}return}if(e.data.type==='conteggi-load-request'){try{const dati=await window.ergoSupabaseConteggiLoad();e.source.postMessage({type:'conteggi-load',payload:dati||{}},e.origin||location.origin)}catch(err){console.warn('Caricamento Conteggi remoto non riuscito',err);e.source.postMessage({type:'conteggi-load-error'},e.origin||location.origin)}}if(e.data.type==='conteggi-save'){clearTimeout(conteggiSaveTimer);conteggiPendingSave=e.data.payload||{};conteggiPendingChanged=conteggiPendingChanged||e.data.changed===true;if(e.data.operation)conteggiPendingOperation=String(e.data.operation);conteggiSaveFrame=e.source;conteggiSaveTimer=setTimeout(function(){window.ergoFlushConteggiSave().catch(function(err){console.warn('Salvataggio Conteggi remoto non riuscito',err)})},450)}});
 
@@ -325,14 +335,20 @@ async function doLogin(){
      Promise.resolve().then(function(){
       return window.ergoSupabaseSyncPending?window.ergoSupabaseSyncPending():null;
      }).then(function(){return window.ergoSupabaseLoad();}).then(function(){if(user===utenteLogin&&typeof app==='function')app();}).catch(function(e){
-      console.error('Sincronizzazione preliminare non completata',e);
+     console.error('Sincronizzazione preliminare non completata',e);
       if(user!==utenteLogin)return;
       R.innerHTML='<div class="login"><div class="login-box"><div class="err">Non ho potuto sincronizzare tutte le modifiche locali con Supabase. Nessun dato è stato aperto o sovrascritto.</div><p class="sub">Controlla la connessione e riprova.</p><button class="btn-login" id="retry-sync">Riprova sincronizzazione</button></div></div>';
       var retry=document.getElementById('retry-sync');if(retry)retry.onclick=doLogin;
-     });
-    }else app();
+      });
+     }else app();
     return;
    }
+  }
+  if(window.ergoSupabase){
+   var loginError=document.getElementById('e');
+   if(loginError)loginError.innerHTML='<div class="err">Credenziali non corrette per l’account Supabase.</div>';
+   if(btn)btn.disabled=false;
+   return;
   }
   const f=UTENTI[u];
   if(f&&f.password&&f.password===p){user={username:u,...f};salvaSessionePersistente(user);view='dashboard';filtroFeed='nuove';calMese=new Date().getMonth();calAnno=new Date().getFullYear();invRicerca='';invCategoria='Tutte';invStato='Tutte';listaRicerca='';listaCategoria='Tutte';listaAttrezzature=[];Object.keys(invStatoPerUtente).forEach(function(k){delete invStatoPerUtente[k]});window._ultimoSuggerimentoInventario='';app();}
@@ -396,7 +412,7 @@ function app(){
    const b=document.createElement('button');b.className=view==='conteggi'?'on':'';b.innerHTML=`<span style="width:22px;text-align:center">${v.icon}</span><span style="flex:1">${v.label}</span>`;
    b.onclick=()=>{view='conteggi';conteggiSection='dashboard';app()};wrap.appendChild(b);
    const sub=document.createElement('div');sub.className='conteggi-subnav';sub.style.display='grid';
-   const subIcons={dashboard:'▦',noleggi:'▣',incassi:'↗',ragazzi:'♟',segretaria:'✦',trasporto:'▤',extra:'＋',confronto:'◫'};[['dashboard','Dashboard'],['noleggi','Noleggi'],['incassi','Incassi'],['ragazzi','Ragazzi'],['segretaria','Segretaria'],['trasporto','Trasporto'],['extra','Costi extra'],['confronto','Confronto anni']].forEach(([id,label])=>{const x=document.createElement('button');x.type='button';x.className=conteggiSection===id?'active':'';x.innerHTML=`<span class="conteggi-sub-icon">${subIcons[id]}</span><span>${label}</span>`;x.onclick=()=>{conteggiSection=id;const sb=document.getElementById('sb');if(sb)sb.classList.remove('open');document.querySelectorAll('.conteggi-subnav button').forEach(y=>y.classList.toggle('active',y===x));const f=document.getElementById('conteggi-frame');if(f&&f.contentWindow)f.contentWindow.postMessage({type:'conteggi-view',view:id},'*')};sub.appendChild(x)});
+   const subIcons={dashboard:'▦',noleggi:'▣',incassi:'↗',ragazzi:'♟',segretaria:'✦',trasporto:'▤',extra:'＋',confronto:'◫'};[['dashboard','Dashboard'],['noleggi','Noleggi'],['incassi','Incassi'],['ragazzi','Ragazzi'],['segretaria','Segretaria'],['trasporto','Trasporto'],['extra','Costi extra'],['confronto','Confronto anni']].forEach(([id,label])=>{const x=document.createElement('button');x.type='button';x.className=conteggiSection===id?'active':'';x.innerHTML=`<span class="conteggi-sub-icon">${subIcons[id]}</span><span>${label}</span>`;x.onclick=()=>{conteggiSection=id;const sb=document.getElementById('sb');if(sb)sb.classList.remove('open');if(view!=='conteggi'){view='conteggi';app();const nextSidebar=document.getElementById('sb');if(nextSidebar)nextSidebar.classList.remove('open');return}document.querySelectorAll('.conteggi-subnav button').forEach(y=>y.classList.toggle('active',y===x));const f=document.getElementById('conteggi-frame');if(f&&f.contentWindow)f.contentWindow.postMessage({type:'conteggi-view',view:id},'*')};sub.appendChild(x)});
    wrap.appendChild(sub);nav.appendChild(wrap);return;
   }
   const b=document.createElement('button');b.className=v.id===view?'on':'';b.innerHTML=`<span style="width:22px;text-align:center">${v.icon}</span><span>${v.label}</span>`;b.onclick=()=>{view=v.id;app()};nav.appendChild(b);
@@ -7001,7 +7017,7 @@ window.mostraPopupBenvenuto=function(){
         try{sincronizzaNotificheDaStorico(user);}catch(notificationErr){console.warn('Ricostruzione notifiche rinviata',notificationErr);}
       }
       /* La dashboard viene renderizzata dal flusso di login dopo la sincronizzazione. */
-    }catch(e){ console.warn('Dati Streamlit/Supabase non disponibili: uso il fallback locale',e); }
+    }catch(e){ console.warn('Dati Streamlit/Supabase non disponibili: uso il fallback locale',e);if(window.ergoHandleExpiredSession)window.ergoHandleExpiredSession(e); }
     finally{ syncing=false; }
   }
   window.ergoSupabaseLoad = loadSupabase;
@@ -7403,7 +7419,15 @@ window.mostraPopupBenvenuto=function(){
   };
 })();
 (function(){
-  var st=document.createElement('style');
+ var originalLoad=window.ergoSupabaseConteggiLoad;
+ if(typeof originalLoad!=='function')return;
+ window.ergoSupabaseConteggiLoad=async function(){
+  try{return await originalLoad.apply(this,arguments)}
+  catch(err){if(window.ergoHandleExpiredSession)window.ergoHandleExpiredSession(err);throw err}
+ };
+})();
+(function(){
+ var st=document.createElement('style');
   st.textContent=""+
     "@media(min-width:900px){.inv-griglia{grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:12px!important}"+
     ".inv-foto{height:165px!important}.inv-body{padding:14px!important;gap:6px!important}"+
@@ -7420,6 +7444,14 @@ window.mostraPopupBenvenuto=function(){
   if(typeof user!=='undefined'&&user)return;
   var saved=null;try{saved=JSON.parse(localStorage.getItem('ergo_sessione_persistente')||'null');}catch(e){}
   if(!saved||!saved.user||!saved.user.username)return;
+  if(window.ergoSupabase&&!String(saved.token||'').trim()){
+   cancellaSessionePersistente();
+   try{sessionStorage.removeItem('ergo_session_token')}catch(e){}
+   login();
+   var tokenError=document.getElementById('e');
+   if(tokenError)tokenError.innerHTML='<div class="err">Sessione Supabase non disponibile. Accedi di nuovo per visualizzare i dati.</div>';
+   return;
+  }
   user=saved.user;
   if(saved.token){try{
    sessionStorage.setItem('ergo_session_token',saved.token);
@@ -7430,7 +7462,7 @@ window.mostraPopupBenvenuto=function(){
   /* Anche il ripristino PWA rispetta l’ordine: pending locale, lettura Supabase,
      poi apertura dell’app. */
   R.innerHTML='<div class="login-page"><div class="login-box" style="text-align:center"><div class="eyebrow">Sincronizzazione dati</div><h1>Caricamento aggiornamenti…</h1><p class="sub">Verifico le modifiche locali prima di aprire il gestionale.</p></div></div>';
-  Promise.resolve().then(function(){return window.ergoSupabaseSyncPending?window.ergoSupabaseSyncPending():null;}).then(function(){return window.ergoSupabaseLoad?window.ergoSupabaseLoad():null;}).then(function(){if(typeof app==='function')app();}).catch(function(e){console.warn('Sincronizzazione dopo ripristino rinviata',e);if(typeof app==='function')app();});
+  Promise.resolve().then(function(){return window.ergoSupabaseSyncPending?window.ergoSupabaseSyncPending():null;}).then(function(){return window.ergoSupabaseLoad?window.ergoSupabaseLoad():null;}).then(function(){if(typeof app==='function')app();}).catch(function(e){console.warn('Sincronizzazione dopo ripristino rinviata',e);if(window.ergoHandleExpiredSession&&window.ergoHandleExpiredSession(e))return;if(typeof app==='function')app();});
  },80);
 })();
 
