@@ -335,16 +335,26 @@ async function doLogin(){
      var utenteLogin=f;
      Promise.resolve().then(function(){
       return window.ergoSupabaseSyncPending?window.ergoWithTimeout(window.ergoSupabaseSyncPending(),8000,'PENDING_SYNC_TIMEOUT'):null;
-     }).then(function(){return window.ergoSupabaseLoad();}).then(function(){if(user===utenteLogin&&typeof app==='function')app();}).catch(function(e){
+     }).then(function(){return window.ergoSupabaseLoad();}).then(function(){if(user===utenteLogin){if(typeof app==='function')app();preCaricaConteggiInBackground(utenteLogin);}}).catch(function(e){
      console.error('Sincronizzazione preliminare non completata',e);
       if(user!==utenteLogin)return;
       if(window.ergoHandleExpiredSession&&window.ergoHandleExpiredSession(e))return;
       window.ergoSupabaseReadOk=false;
       if(typeof app==='function')app();
+      preCaricaConteggiInBackground(utenteLogin);
       });
      }else app();
     return;
    }
+  }
+  function preCaricaConteggiInBackground(utente){
+   if(!utente||utente.ruolo!=='Amministratore'||!window.ergoSupabaseConteggiLoad)return;
+   Promise.resolve().then(function(){return aggiornaConteggiCache(utente,true);}).then(function(){
+    if(user===utente&&window.ergoUpdateSyncWarning)window.ergoUpdateSyncWarning();
+   }).catch(function(err){
+    console.warn('Precaricamento Conteggi in background non riuscito',err);
+    if(user===utente&&window.ergoUpdateSyncWarning)window.ergoUpdateSyncWarning();
+   });
   }
   if(window.ergoSupabase){
    var loginError=document.getElementById('e');
@@ -7512,7 +7522,7 @@ window.mostraPopupBenvenuto=function(){
   /* Anche il ripristino PWA rispetta l’ordine: pending locale, lettura Supabase,
      poi apertura dell’app. */
   R.innerHTML='<div class="login-page"><div class="login-box" style="text-align:center"><div class="eyebrow">Sincronizzazione dati</div><h1>Caricamento aggiornamenti…</h1><p class="sub">Verifico le modifiche locali prima di aprire il gestionale.</p></div></div>';
-  Promise.resolve().then(function(){return window.ergoSupabaseSyncPending?window.ergoWithTimeout(window.ergoSupabaseSyncPending(),8000,'PENDING_SYNC_TIMEOUT'):null;}).then(function(){return window.ergoSupabaseLoad?window.ergoSupabaseLoad():null;}).then(function(){if(typeof app==='function')app();}).catch(function(e){console.warn('Sincronizzazione dopo ripristino rinviata',e);if(window.ergoHandleExpiredSession&&window.ergoHandleExpiredSession(e))return;window.ergoSupabaseReadOk=false;if(typeof app==='function')app();});
+  Promise.resolve().then(function(){return window.ergoSupabaseSyncPending?window.ergoWithTimeout(window.ergoSupabaseSyncPending(),8000,'PENDING_SYNC_TIMEOUT'):null;}).then(function(){return window.ergoSupabaseLoad?window.ergoSupabaseLoad():null;}).then(function(){if(typeof app==='function')app();preCaricaConteggiInBackground(user);}).catch(function(e){console.warn('Sincronizzazione dopo ripristino rinviata',e);if(window.ergoHandleExpiredSession&&window.ergoHandleExpiredSession(e))return;window.ergoSupabaseReadOk=false;if(typeof app==='function')app();preCaricaConteggiInBackground(user);});
  },80);
 })();
 
