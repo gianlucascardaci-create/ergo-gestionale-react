@@ -3501,7 +3501,7 @@ function sincronizzaNotificheDaStorico(utente){
 }
 
 function notifichePerUtente(utente){
- const mappa={'Amministratore':['tutti','sala','cucina','magazzino','admin'],'Wedding':['tutti','sala','cucina','magazzino'],'Cucina':['tutti','cucina'],'Sala':['tutti','sala'],'Magazzino':['tutti','magazzino'],'Magazzino2':['magazzino']};
+ const mappa={'Amministratore':['tutti','sala','cucina','magazzino','admin'],'Amministratore Scardaci':['tutti','sala','cucina','magazzino','admin'],'Wedding':['tutti','sala','cucina','magazzino'],'Cucina':['tutti','cucina'],'Sala':['tutti','sala'],'Magazzino':['tutti','magazzino'],'Magazzino2':['magazzino']};
  const rep=mappa[utente.ruolo]||['tutti'];sincronizzaNotificheDaStorico(utente);
  return NOTIFICHE.filter(function(n){
   if(!rep.includes(n.reparto)||!eventoNotificaValida(n,utente))return false;
@@ -5576,7 +5576,7 @@ function mostraPopupBenvenuto(){
  if(!user)return;
  var notifiche=notifichePerUtente(user);
  var nuove=notifiche.filter(function(n){return !isLetta(user.username,n.id)});
- var emoji={'Amministratore':'👑','Wedding':'💍','Cucina':'👨‍🍳','Sala':'🤵','Magazzino':'📦','Magazzino2':'🚚'}[user.ruolo]||'👋';
+ var emoji={'Amministratore':'👑','Amministratore Scardaci':'👑','Wedding':'💍','Cucina':'👨‍🍳','Sala':'🤵','Magazzino':'📦','Magazzino2':'🚚'}[user.ruolo]||'👋';
  var saluto=(window.ergoAssistantIdentity&&window.ergoAssistantIdentity[user.ruolo]&&window.ergoAssistantIdentity[user.ruolo].welcome)||'Benvenuto!';
  var giornoSaluto=new Date().toISOString().slice(0,10);
  var chiaveSaluto='ergo_saluto_'+String(user.username||user.ruolo)+'_'+giornoSaluto;
@@ -5653,7 +5653,7 @@ window.mostraPopupBenvenuto=function(){
 
  var notifiche=notifichePerUtente(user);
  var nuove=notifiche.filter(function(n){return !isLetta(user.username,n.id)});
- var emoji={'Amministratore':'👑','Wedding':'💍','Cucina':'👨‍🍳','Sala':'🤵','Magazzino':'📦','Magazzino2':'🚚'}[user.ruolo]||'👋';
+ var emoji={'Amministratore':'👑','Amministratore Scardaci':'👑','Wedding':'💍','Cucina':'👨‍🍳','Sala':'🤵','Magazzino':'📦','Magazzino2':'🚚'}[user.ruolo]||'👋';
  var saluto=(window.ergoAssistantIdentity&&window.ergoAssistantIdentity[user.ruolo]&&window.ergoAssistantIdentity[user.ruolo].welcome)||'Bentornato!';
 
  var ov=document.createElement('div');
@@ -5714,7 +5714,7 @@ window.mostraPopupBenvenuto=function(){
 
   var notifiche=notifichePerUtente(user);
   var nuove=notifiche.filter(function(n){return !isLetta(user.username,n.id)});
-  var emoji={'Amministratore':'👑','Wedding':'💍','Cucina':'👨‍🍳','Sala':'🤵','Magazzino':'📦','Magazzino2':'🚚'}[user.ruolo]||'👋';
+  var emoji={'Amministratore':'👑','Amministratore Scardaci':'👑','Wedding':'💍','Cucina':'👨‍🍳','Sala':'🤵','Magazzino':'📦','Magazzino2':'🚚'}[user.ruolo]||'👋';
   var saluto=(window.ergoAssistantIdentity&&window.ergoAssistantIdentity[user.ruolo]&&window.ergoAssistantIdentity[user.ruolo].welcome)||'Benvenuto!';
   var giornoSaluto=new Date().toISOString().slice(0,10);
   var chiaveSaluto='ergo_saluto_'+String(user.username||user.ruolo)+'_'+giornoSaluto;
@@ -6166,6 +6166,7 @@ window.mostraPopupBenvenuto=function(){
  /* Identità degli assistenti personali: nome, saluto e funzione. */
  window.ergoAssistantIdentity={
   'Amministratore':{label:'Ciao Capo',welcome:'Piacere, sono Luca, il tuo assistente personale.'},
+  'Amministratore Scardaci':{label:'Ciao Capo',welcome:'Piacere, sono Luca, il tuo assistente personale.'},
   'Sala':{label:'Ciao maître',welcome:'Piacere, sono Lorenzo, il tuo aiuto sala personale.'},
   'Cucina':{label:'Ciao Chef',welcome:'Piacere, sono Gigi, il tuo assistente cuoco personale.'},
   'Magazzino':{label:'Ciao Nicola',welcome:'Piacere, sono Pietro, il tuo assistente magazzino personale.'},
@@ -6174,6 +6175,7 @@ window.mostraPopupBenvenuto=function(){
  /* Nuova serie illustrata: personaggi a corpo intero, leggibili e coerenti per ruolo. */
  window.ergoAssistenteSvg={
   'Amministratore':'<img class=\"assistant-character-image\" src=\"/assistants/admin.webp\" alt=\"Assistente amministratore\">',
+  'Amministratore Scardaci':'<img class=\"assistant-character-image\" src=\"/assistants/admin.webp\" alt=\"Assistente amministratore\">',
   'Sala':'<img class=\"assistant-character-image\" src=\"/assistants/sala.webp\" alt=\"Assistente sala\">',
   'Cucina':'<img class=\"assistant-character-image\" src=\"/assistants/cucina.webp\" alt=\"Assistente cucina\">',
   'Magazzino':'<img class=\"assistant-character-image\" src=\"/assistants/magazzino.webp\" alt=\"Assistente magazzino\">',
@@ -6192,7 +6194,7 @@ window.mostraPopupBenvenuto=function(){
 
    var identita=window.ergoAssistantIdentity&&window.ergoAssistantIdentity[user.ruolo];
    var introKey='ergo_assistente_intro_'+user.username;
-   var saluto=(identita&&identita.welcome)||({'Amministratore':'Buon lavoro, capo!','Wedding':'Che emozione!','Cucina':'Ai fornelli!','Sala':'Pronti al servizio!','Magazzino':'Tutto in ordine!','Magazzino2':'Si parte!'}[user.ruolo]||'Bentornato!');
+   var saluto=(identita&&identita.welcome)||({'Amministratore':'Buon lavoro, capo!','Amministratore Scardaci':'Buon lavoro, capo!','Wedding':'Che emozione!','Cucina':'Ai fornelli!','Sala':'Pronti al servizio!','Magazzino':'Tutto in ordine!','Magazzino2':'Si parte!'}[user.ruolo]||'Bentornato!');
    var nomeRuolo=(identita&&identita.label)||user.ruolo;
    var svg=window.ergoAssistenteSvg[user.ruolo]||SVG[user.ruolo]||SVG['Amministratore'];
 
@@ -7016,7 +7018,7 @@ window.mostraPopupBenvenuto=function(){
     var moodIcon=String(config.emoji||'').replace(/[<>]/g,'');
     var negative=config.negativo===true||config.espressione==='attenzione'||moodIcon.indexOf('⚠')>=0||moodIcon.indexOf('❌')>=0||/b91c1c|dc2626|991b1b/i.test(String(config.colore||''));
     var color=negative?'#b91c1c':'#3e765e';
-    var roleName={'Amministratore':'Ciao Capo','Wedding':'Ciao Wedding Planner','Cucina':'Ciao Chef','Sala':'Ciao maître','Magazzino':'Ciao Nicola','Magazzino2':'Ciao Simona'}[user.ruolo]||user.ruolo;
+    var roleName={'Amministratore':'Ciao Capo','Amministratore Scardaci':'Ciao Capo','Wedding':'Ciao Wedding Planner','Cucina':'Ciao Chef','Sala':'Ciao maître','Magazzino':'Ciao Nicola','Magazzino2':'Ciao Simona'}[user.ruolo]||user.ruolo;
     var mood=negative?'attenzione':(config.espressione==='azione'||moodIcon.indexOf('🔄')>=0||moodIcon.indexOf('📥')>=0?'azione':'felice');
     var assistantVariants={
       'Amministratore':{felice:'/assistants/admin-happy.webp',attenzione:'/assistants/admin-attention.webp',azione:'/assistants/admin-happy.webp'},
@@ -7330,7 +7332,7 @@ window.mostraPopupBenvenuto=function(){
  window.notifichePerUtente=function(utente){
   if(!utente)return [];
   try{if(typeof sincronizzaNotificheDaStorico==='function')sincronizzaNotificheDaStorico(utente);}catch(e){console.warn('Feed non ricostruito',e)}
-  var rep={Amministratore:['magazzino'],Wedding:['tutti','sala','cucina','magazzino'],Cucina:['tutti','cucina'],Sala:['tutti','sala'],Magazzino:['tutti','magazzino'],Magazzino2:['magazzino']}[utente.ruolo]||['tutti'];
+  var rep={Amministratore:['magazzino'],'Amministratore Scardaci':['magazzino'],Wedding:['tutti','sala','cucina','magazzino'],Cucina:['tutti','cucina'],Sala:['tutti','sala'],Magazzino:['tutti','magazzino'],Magazzino2:['magazzino']}[utente.ruolo]||['tutti'];
   var candidati=NOTIFICHE.filter(function(n){
    var d=n.dettagli||{};
    if(!n||!rep.includes(n.reparto)||!eventoNotificaValida(n,utente))return false;
