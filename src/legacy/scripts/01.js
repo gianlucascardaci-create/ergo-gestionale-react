@@ -115,7 +115,8 @@ const NAV=[
  {id:'calendario',label:'Calendario',icon:'▦',r:['Amministratore','Wedding','Cucina','Sala','Magazzino','Magazzino2']},
  {id:'inventario',label:'Inventario',icon:'◆',r:['Amministratore','Magazzino','Magazzino2']},
  {id:'liste',label:'Lista Attrezzature',icon:'✦',r:['Amministratore']},
- {id:'ruoli',label:'Ruoli',icon:'👥',r:['Amministratore']}
+ {id:'ruoli',label:'Ruoli',icon:'👥',r:['Amministratore']},
+ {id:'conteggi',label:'Conteggi',icon:'▣',r:['Amministratore']}
 ];
 
 /* ============================================================
@@ -401,6 +402,7 @@ function app(){
  else if(view==='calendario')cal(pc);
  else if(view==='ruoli')ruoli(pc);
  else if(view==='liste')lista(pc);
+ else if(view==='conteggi'&&user.ruolo==='Amministratore'){pc.innerHTML='<div class="page conteggi-host"><iframe title="Conteggi demo" src="/conteggi-demo/index.html?v=trial-1" style="display:block;width:100%;height:calc(100vh - 150px);min-height:780px;border:1px solid #e5e9f0;border-radius:18px;background:#f7f8fb"></iframe></div>';}
  else pc.innerHTML=`<div class="page"><p class="eyebrow">Sezione</p><h1 class="title">${titolo}</h1><p class="lede">In costruzione…</p></div>`;
 }
 /* ============================================================
