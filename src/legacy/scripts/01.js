@@ -7083,7 +7083,8 @@ window.mostraPopupBenvenuto=function(){
   window.ergoSupabaseLoad = loadSupabase;
   if(!window.ergoProductPhotoRefreshTimer)window.ergoProductPhotoRefreshTimer=window.setInterval(refreshProductPhotoUrls,50*60*1000);
   /* Conservazione permanente: nessuna pulizia automatica di eventi, noleggi o allegati. */
-  wait(async function(){await loadSupabase();},120);
+  /* La lettura iniziale viene avviata dal login/ripristino PWA, che la attende
+     prima di mostrare la dashboard; evitare una richiesta concorrente non attesa. */
 
   /* Assistente: una sola istanza, più leggibile e con azioni reali. */
   var assistantSvg = {
