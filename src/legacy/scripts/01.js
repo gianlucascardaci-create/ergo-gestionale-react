@@ -122,12 +122,12 @@ const R=document.getElementById('root');
    ============================================================ */
 function isAdminLikeRole(ruolo){return ruolo==='Amministratore'||ruolo==='Amministratore Scardaci'}
 const NAV=[
- {id:'dashboard',label:'Panoramica',icon:'◈',r:['Amministratore','Amministratore Scardaci','Wedding','Cucina','Sala','Magazzino','Magazzino2']},
+ {id:'dashboard',label:'Panoramica',icon:'▥',r:['Amministratore','Amministratore Scardaci','Wedding','Cucina','Sala','Magazzino','Magazzino2']},
  {id:'calendario',label:'Calendario',icon:'▦',r:['Amministratore','Amministratore Scardaci','Wedding','Cucina','Sala','Magazzino','Magazzino2']},
- {id:'inventario',label:'Inventario',icon:'◆',r:['Amministratore','Amministratore Scardaci','Magazzino','Magazzino2']},
- {id:'liste',label:'Lista Attrezzature',icon:'✦',r:['Amministratore','Amministratore Scardaci']},
- {id:'ruoli',label:'Ruoli',icon:'👥',r:['Amministratore','Amministratore Scardaci']},
- {id:'conteggi',label:'Conteggi',icon:'▣',r:['Amministratore']}
+ {id:'inventario',label:'Inventario',icon:'▣',r:['Amministratore','Amministratore Scardaci','Magazzino','Magazzino2']},
+ {id:'liste',label:'Lista Attrezzature',icon:'☷',r:['Amministratore','Amministratore Scardaci']},
+ {id:'ruoli',label:'Ruoli',icon:'♙',r:['Amministratore','Amministratore Scardaci']},
+ {id:'conteggi',label:'Conteggi',icon:'∑',r:['Amministratore']}
 ];
 
 
@@ -409,13 +409,13 @@ function app(){
  voci.forEach(v=>{
   if(v.id==='conteggi'){
    const wrap=document.createElement('div');wrap.className='conteggi-nav-wrap menu-open';
-   const b=document.createElement('button');b.className=view==='conteggi'?'on':'';b.innerHTML=`<span style="width:22px;text-align:center">${v.icon}</span><span style="flex:1">${v.label}</span>`;
+   const b=document.createElement('button');b.className=view==='conteggi'?'on':'';b.innerHTML=`<span class="nav-symbol" aria-hidden="true">${v.icon}</span><span style="flex:1">${v.label}</span>`;
    b.onclick=()=>{view='conteggi';conteggiSection='dashboard';app()};wrap.appendChild(b);
    const sub=document.createElement('div');sub.className='conteggi-subnav';sub.style.display='grid';
    const subIcons={dashboard:'▦',noleggi:'▣',incassi:'↗',ragazzi:'♟',segretaria:'✦',trasporto:'▤',extra:'＋',confronto:'◫'};[['dashboard','Dashboard'],['noleggi','Noleggi'],['incassi','Incassi'],['ragazzi','Ragazzi'],['segretaria','Segretaria'],['trasporto','Trasporto'],['extra','Costi extra'],['confronto','Confronto anni']].forEach(([id,label])=>{const x=document.createElement('button');x.type='button';x.className=conteggiSection===id?'active':'';x.innerHTML=`<span class="conteggi-sub-icon">${subIcons[id]}</span><span>${label}</span>`;x.onclick=()=>{conteggiSection=id;const sb=document.getElementById('sb');if(sb)sb.classList.remove('open');if(view!=='conteggi'){view='conteggi';app();const nextSidebar=document.getElementById('sb');if(nextSidebar)nextSidebar.classList.remove('open');return}document.querySelectorAll('.conteggi-subnav button').forEach(y=>y.classList.toggle('active',y===x));const f=document.getElementById('conteggi-frame');if(f&&f.contentWindow)f.contentWindow.postMessage({type:'conteggi-view',view:id},'*')};sub.appendChild(x)});
    wrap.appendChild(sub);nav.appendChild(wrap);return;
   }
-  const b=document.createElement('button');b.className=v.id===view?'on':'';b.innerHTML=`<span style="width:22px;text-align:center">${v.icon}</span><span>${v.label}</span>`;b.onclick=()=>{view=v.id;app()};nav.appendChild(b);
+  const b=document.createElement('button');b.className=v.id===view?'on':'';b.innerHTML=`<span class="nav-symbol" aria-hidden="true">${v.icon}</span><span>${v.label}</span>`;b.onclick=()=>{view=v.id;app()};nav.appendChild(b);
  });
  document.getElementById('mm').onclick=()=>document.getElementById('sb').classList.toggle('open');
  if(view==='conteggi'&&window.matchMedia&&window.matchMedia('(max-width:700px)').matches){const sbMobile=document.getElementById('sb');if(sbMobile)sbMobile.classList.add('open');}
