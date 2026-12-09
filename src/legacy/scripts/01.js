@@ -7034,6 +7034,9 @@ window.mostraPopupBenvenuto=function(){
       }
       var read=await withTimeout(sb.rpc('ergo_read_data',{p_token:token}),10000,'SUPABASE_READ_TIMEOUT');
       if(read.error) throw read.error;
+      /* La lettura remota è riuscita: un conflitto di revisione locale successivo
+         può impedire l'applicazione dei dati, ma non è un errore di connessione. */
+      window.ergoSupabaseReadOk=true;
       if(modePromise)await modePromise;
       var payload=read.data||{};
       var products={data:payload.products||[],error:null};
