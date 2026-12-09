@@ -135,7 +135,7 @@ const NAV=[
 (function(){var st=document.createElement('style');st.textContent='.conteggi-nav-wrap{width:100%;margin-bottom:4px}.conteggi-subnav{display:grid;gap:3px;margin:4px 4px 8px 10px;padding:7px 6px 7px 9px;border-left:2px solid #d7e4f5;background:#f7f9fc;border-radius:0 12px 12px 0}.conteggi-subnav button{display:flex;align-items:center;gap:9px;width:100%;min-height:32px;border:0;background:transparent;color:#718096;text-align:left;padding:7px 10px;border-radius:8px;font-size:11px;font-weight:600;cursor:pointer;transition:background .16s,color .16s,transform .16s}.conteggi-subnav button:hover{background:#edf3fa;color:#244d83;transform:translateX(1px)}.conteggi-subnav button.active{background:#e6effb;color:#083278;font-weight:800;box-shadow:inset 3px 0 #2365c7}.conteggi-sub-icon{width:15px;color:#9aabc0;text-align:center;font-size:11px}.conteggi-subnav button.active .conteggi-sub-icon{color:#2365c7}.conteggi-chevron{font-size:12px;color:inherit}@media(max-width:700px){html,body,#root,.app,.main{max-width:100%;overflow-x:hidden}.conteggi-nav-wrap{position:relative;flex:0 0 auto;width:auto}.conteggi-nav-wrap .conteggi-subnav{position:static;display:none!important;grid-template-columns:1fr;gap:3px;margin:4px 0 8px;padding:6px 4px 6px 8px;box-shadow:none;z-index:auto}.conteggi-nav-wrap.menu-open .conteggi-subnav{display:grid!important}.conteggi-nav-wrap .conteggi-subnav button{min-height:40px;padding:9px 10px;white-space:normal}.conteggi-nav-wrap.menu-open{z-index:auto}}';document.head.appendChild(st)})();
 (function(){var st=document.createElement('style');st.textContent='.conteggi-nav-wrap .conteggi-subnav{display:grid!important;background:linear-gradient(180deg,#fff 0%,#f8fbff 100%);border:1px solid #e4ebf4;border-left:3px solid #9bb9e3;border-radius:12px;margin:6px 6px 10px 10px;padding:8px;gap:5px;box-shadow:0 8px 20px rgba(31,59,97,.08)}.conteggi-nav-wrap .conteggi-subnav button{min-height:36px;padding:8px 10px;border-radius:9px;font-size:12px;color:#55677f}.conteggi-nav-wrap .conteggi-subnav button.active{background:#e8f0fb;color:#153d75;box-shadow:inset 3px 0 #2365c7}.conteggi-nav-wrap .conteggi-sub-icon{display:grid;place-items:center;width:20px;height:20px;border-radius:6px;background:#eef3fa;color:#6680a2}.conteggi-nav-wrap .conteggi-subnav button.active .conteggi-sub-icon{background:#d5e5fa;color:#1b5bb0}@media(max-width:700px){.conteggi-nav-wrap .conteggi-subnav{min-width:190px;max-width:calc(100vw - 48px);margin:6px 0 10px;padding:9px;gap:6px;border-left:1px solid #e4ebf4;border-top:3px solid #9bb9e3;border-radius:12px;box-shadow:0 10px 24px rgba(31,59,97,.12)}.conteggi-nav-wrap.menu-open .conteggi-subnav{grid-template-columns:1fr}.conteggi-nav-wrap .conteggi-subnav button{min-height:40px;padding:8px 9px;font-size:11px}}';document.head.appendChild(st)})();
 
-let conteggiSaveTimer=null,conteggiPendingSave=null,conteggiSaveInFlight=null,conteggiSaveFrame=null,conteggiPendingChanged=false,conteggiPendingOperation='',conteggiModalVisible=false,conteggiDataCache=null,conteggiCacheUsername='';function resetConteggiDataCache(){conteggiDataCache=null;conteggiCacheUsername=''}async function preCaricaConteggi(utente){resetConteggiDataCache();if(!utente||utente.ruolo!=='Amministratore'||!window.ergoSupabaseConteggiLoad)return null;try{var dati=await window.ergoSupabaseConteggiLoad();if(user===utente){conteggiDataCache=dati||{};conteggiCacheUsername=utente.username;return conteggiDataCache}return null}catch(err){console.warn('Pre-caricamento Conteggi non riuscito; verrà riprovato all’apertura della sezione',err);resetConteggiDataCache();return null}};window.ergoFlushConteggiSave=async function(){clearTimeout(conteggiSaveTimer);if(conteggiSaveInFlight)await conteggiSaveInFlight;if(!conteggiPendingSave)return true;var item=conteggiPendingSave;conteggiPendingSave=null;var changed=conteggiPendingChanged;conteggiPendingChanged=false;var operation=conteggiPendingOperation;conteggiPendingOperation='';var frame=conteggiSaveFrame;var task=window.ergoSupabaseConteggiSave(item);conteggiSaveInFlight=task;try{await task;if(frame)frame.postMessage({type:'conteggi-save-ok',changed:changed,operation:operation},location.origin);return true}catch(err){if(!conteggiPendingSave){conteggiPendingSave=item;conteggiPendingOperation=operation}conteggiPendingChanged=conteggiPendingChanged||changed;if(frame)frame.postMessage({type:'conteggi-save-error',changed:changed,operation:operation},location.origin);throw err}finally{if(conteggiSaveInFlight===task)conteggiSaveInFlight=null}};window.addEventListener('message',async function(e){const frame=document.getElementById('conteggi-frame');if(!e.data||!e.source||!frame||e.source!==frame.contentWindow||e.origin!==location.origin||!user||user.ruolo!=='Amministratore')return;if(e.data.type==='conteggi-height'){var h=Number(e.data.height);if(Number.isFinite(h))frame.style.height=Math.max(320,Math.min(100000,Math.ceil(h)))+'px';var modalOpen=!!e.data.modal;if(modalOpen&&!conteggiModalVisible){var bar=document.querySelector('.topbar'),rect=frame.getBoundingClientRect(),barHeight=bar?bar.getBoundingClientRect().height:0;window.scrollTo({top:Math.max(0,window.scrollY+rect.top-barHeight-12),behavior:'smooth'})}conteggiModalVisible=modalOpen;return}if(e.data.type==='conteggi-wheel'){var dy=Number(e.data.deltaY);if(Number.isFinite(dy)&&dy)window.scrollBy(0,dy);return}if(e.data.type==='conteggi-assistant'){const p=e.data.payload||{};if(typeof window.assistentePersonale==='function'){window.assistentePersonale({testo:String(p.testo||'Controlla i dati inseriti.'),negativo:p.negativo!==false,espressione:p.negativo===false?'azione':'attenzione',colore:p.negativo===false?'#3e765e':'#b91c1c',bottoni:[{label:'Chiudi',colore:p.negativo===false?'#3e765e':'#b91c1c'}],autoClose:false})}return}if(e.data.type==='conteggi-load-request'){try{var cacheUsername=user.username,dati;if(conteggiCacheUsername===cacheUsername&&conteggiDataCache!==null)dati=conteggiDataCache;else{dati=await window.ergoSupabaseConteggiLoad();if(!user||user.username!==cacheUsername)return;conteggiDataCache=dati||{};conteggiCacheUsername=cacheUsername;dati=conteggiDataCache}e.source.postMessage({type:'conteggi-load',payload:dati||{}},e.origin||location.origin)}catch(err){console.warn('Caricamento Conteggi remoto non riuscito',err);e.source.postMessage({type:'conteggi-load-error'},e.origin||location.origin)}}if(e.data.type==='conteggi-save'){clearTimeout(conteggiSaveTimer);conteggiPendingSave=e.data.payload||{};conteggiDataCache=conteggiPendingSave;conteggiCacheUsername=user.username;conteggiPendingChanged=conteggiPendingChanged||e.data.changed===true;if(e.data.operation)conteggiPendingOperation=String(e.data.operation);conteggiSaveFrame=e.source;conteggiSaveTimer=setTimeout(function(){window.ergoFlushConteggiSave().catch(function(err){console.warn('Salvataggio Conteggi remoto non riuscito',err)})},450)}});
+let conteggiSaveTimer=null,conteggiPendingSave=null,conteggiSaveInFlight=null,conteggiSaveFrame=null,conteggiPendingChanged=false,conteggiPendingOperation='',conteggiModalVisible=false,conteggiDataCache=null,conteggiCacheUsername='';function resetConteggiDataCache(){conteggiDataCache=null;conteggiCacheUsername=''}async function aggiornaConteggiCache(utente,inviaFrame){if(!utente||utente.ruolo!=='Amministratore'||!window.ergoSupabaseConteggiLoad)return{data:null,changed:false,ok:false};var stessoUtente=conteggiCacheUsername===utente.username&&conteggiDataCache!==null,precedente=conteggiDataCache;try{var dati=await window.ergoSupabaseConteggiLoad();if(user!==utente)return{data:null,changed:false,ok:false};if(inviaFrame&&view==='conteggi'&&(conteggiModalVisible||conteggiPendingSave||conteggiSaveInFlight))return{data:precedente,changed:false,ok:true};var nuovo=dati||{},changed=stessoUtente&&JSON.stringify(precedente)!==JSON.stringify(nuovo);conteggiDataCache=nuovo;conteggiCacheUsername=utente.username;window.ergoConteggiReadOk=true;if(inviaFrame&&view==='conteggi'&&(!stessoUtente||changed)){var frame=document.getElementById('conteggi-frame');if(frame&&frame.contentWindow)frame.contentWindow.postMessage({type:stessoUtente?'conteggi-refresh':'conteggi-load',payload:conteggiDataCache},location.origin)}return{data:conteggiDataCache,changed:changed,ok:true}}catch(err){window.ergoConteggiReadOk=false;console.warn('Aggiornamento Conteggi da Supabase non riuscito; conservo la copia già caricata',err);return{data:stessoUtente?precedente:null,changed:false,ok:false}}}async function preCaricaConteggi(utente){resetConteggiDataCache();if(!utente||utente.ruolo!=='Amministratore'||!window.ergoSupabaseConteggiLoad)return null;var risultato=await aggiornaConteggiCache(utente,false);return risultato.ok?risultato.data:null};window.ergoFlushConteggiSave=async function(){clearTimeout(conteggiSaveTimer);if(conteggiSaveInFlight)await conteggiSaveInFlight;if(!conteggiPendingSave)return true;var item=conteggiPendingSave;conteggiPendingSave=null;var changed=conteggiPendingChanged;conteggiPendingChanged=false;var operation=conteggiPendingOperation;conteggiPendingOperation='';var frame=conteggiSaveFrame;var task=window.ergoSupabaseConteggiSave(item);conteggiSaveInFlight=task;try{await task;if(frame)frame.postMessage({type:'conteggi-save-ok',changed:changed,operation:operation},location.origin);return true}catch(err){if(!conteggiPendingSave){conteggiPendingSave=item;conteggiPendingOperation=operation}conteggiPendingChanged=conteggiPendingChanged||changed;if(frame)frame.postMessage({type:'conteggi-save-error',changed:changed,operation:operation},location.origin);throw err}finally{if(conteggiSaveInFlight===task)conteggiSaveInFlight=null}};window.addEventListener('message',async function(e){const frame=document.getElementById('conteggi-frame');if(!e.data||!e.source||!frame||e.source!==frame.contentWindow||e.origin!==location.origin||!user||user.ruolo!=='Amministratore')return;if(e.data.type==='conteggi-height'){var h=Number(e.data.height);if(Number.isFinite(h))frame.style.height=Math.max(320,Math.min(100000,Math.ceil(h)))+'px';var modalOpen=!!e.data.modal;if(modalOpen&&!conteggiModalVisible){var bar=document.querySelector('.topbar'),rect=frame.getBoundingClientRect(),barHeight=bar?bar.getBoundingClientRect().height:0;window.scrollTo({top:Math.max(0,window.scrollY+rect.top-barHeight-12),behavior:'smooth'})}conteggiModalVisible=modalOpen;return}if(e.data.type==='conteggi-wheel'){var dy=Number(e.data.deltaY);if(Number.isFinite(dy)&&dy)window.scrollBy(0,dy);return}if(e.data.type==='conteggi-assistant'){const p=e.data.payload||{};if(typeof window.assistentePersonale==='function'){window.assistentePersonale({testo:String(p.testo||'Controlla i dati inseriti.'),negativo:p.negativo!==false,espressione:p.negativo===false?'azione':'attenzione',colore:p.negativo===false?'#3e765e':'#b91c1c',bottoni:[{label:'Chiudi',colore:p.negativo===false?'#3e765e':'#b91c1c'}],autoClose:false})}return}if(e.data.type==='conteggi-load-request'){try{var cacheUsername=user.username,dati;if(conteggiCacheUsername===cacheUsername&&conteggiDataCache!==null)dati=conteggiDataCache;else{dati=await window.ergoSupabaseConteggiLoad();if(!user||user.username!==cacheUsername)return;conteggiDataCache=dati||{};conteggiCacheUsername=cacheUsername;dati=conteggiDataCache}e.source.postMessage({type:'conteggi-load',payload:dati||{}},e.origin||location.origin)}catch(err){console.warn('Caricamento Conteggi remoto non riuscito',err);e.source.postMessage({type:'conteggi-load-error'},e.origin||location.origin)}}if(e.data.type==='conteggi-save'){clearTimeout(conteggiSaveTimer);conteggiPendingSave=e.data.payload||{};conteggiDataCache=conteggiPendingSave;conteggiCacheUsername=user.username;conteggiPendingChanged=conteggiPendingChanged||e.data.changed===true;if(e.data.operation)conteggiPendingOperation=String(e.data.operation);conteggiSaveFrame=e.source;conteggiSaveTimer=setTimeout(function(){window.ergoFlushConteggiSave().catch(function(err){console.warn('Salvataggio Conteggi remoto non riuscito',err)})},450)}});
 
 /* ============================================================
    UTILITÀ TESTO
@@ -433,6 +433,7 @@ function app(){
  else if(view==='liste')lista(pc);
 else if(view==='conteggi'&&user.ruolo==='Amministratore'){pc.innerHTML='<div class="page conteggi-host"><iframe id="conteggi-frame" title="Conteggi" src="/conteggi-demo/index.html?v=trial-11&embedded=1" style="display:block;width:100%;height:600px;min-height:0;border:0;background:#f7f8fb"></iframe></div>';const f=document.getElementById('conteggi-frame');if(f)f.onload=()=>f.contentWindow.postMessage({type:'conteggi-view',view:conteggiSection},'*');}
  else pc.innerHTML=`<div class="page"><p class="eyebrow">Sezione</p><h1 class="title">${titolo}</h1><p class="lede">In costruzione…</p></div>`;
+ if(window.ergoUpdateSyncWarning)window.ergoUpdateSyncWarning();
 }
 /* ============================================================
    DASHBOARD
@@ -6966,7 +6967,7 @@ window.mostraPopupBenvenuto=function(){
     }catch(e){console.warn('Pulizia allegati rinviata',e)}
   }
   async function loadSupabase(){
-    if(!sb) return;
+    if(!sb||syncing) return false;
     try{
       syncing=true;
       var loadRevision=localCollectionRevision;
@@ -6995,7 +6996,7 @@ window.mostraPopupBenvenuto=function(){
       for(const product of pRows) await firmaFotoProdotto(product);
       if(localCollectionRevision!==loadRevision){
         console.warn('Caricamento Supabase non applicato: sono intervenute modifiche locali più recenti');
-        return;
+        return false;
       }
       /* Migrazione trasparente: assegna e salva un token ai prodotti storici privi di QR. */
       for(var qi=0;qi<(products.data||[]).length;qi++){
@@ -7017,8 +7018,10 @@ window.mostraPopupBenvenuto=function(){
       if(typeof user!=='undefined'&&user&&typeof sincronizzaNotificheDaStorico==='function'){
         try{sincronizzaNotificheDaStorico(user);}catch(notificationErr){console.warn('Ricostruzione notifiche rinviata',notificationErr);}
       }
+      window.ergoSupabaseReadOk=true;
       /* La dashboard viene renderizzata dal flusso di login dopo la sincronizzazione. */
-    }catch(e){ console.warn('Dati Streamlit/Supabase non disponibili: uso il fallback locale',e);if(window.ergoHandleExpiredSession)window.ergoHandleExpiredSession(e); }
+      return true;
+    }catch(e){ console.warn('Dati Streamlit/Supabase non disponibili: uso il fallback locale',e);if(typeof user!=='undefined'&&user)window.ergoSupabaseReadOk=false;if(window.ergoHandleExpiredSession)window.ergoHandleExpiredSession(e);return false; }
     finally{ syncing=false; }
   }
   window.ergoSupabaseLoad = loadSupabase;
@@ -7487,4 +7490,58 @@ window.mostraPopupBenvenuto=function(){
   '@media(max-width:560px){.assistente-vnext{right:8px!important;bottom:8px!important;width:calc(100vw - 16px)!important;max-height:calc(100dvh - 16px)!important}.assistente-vnext .assistente-person{width:108px!important;min-width:108px!important}.assistente-vnext .assistente-person .assistant-character-image{height:162px!important}.assistente-vnext .assistente-card{padding:14px 14px 13px!important;border-radius:17px!important}.assistente-vnext .assistente-card:before{top:32px!important}.assistente-vnext .assistente-role{font-size:.6rem!important}.assistente-vnext .assistente-text{font-size:.82rem!important;line-height:1.4!important;margin-bottom:10px!important}.assistente-vnext .assistente-action{min-height:36px!important;padding:8px 10px!important;font-size:.74rem!important}.assistente-vnext .assistente-close{top:5px!important;right:5px!important}}'+
   '@media(max-width:380px){.assistente-vnext .assistente-person{width:86px!important;min-width:86px!important}.assistente-vnext .assistente-person .assistant-character-image{height:129px!important}.assistente-vnext .assistente-card{padding:12px!important}.assistente-vnext .assistente-text{font-size:.78rem!important}}';
  document.head.appendChild(st);
+})();
+
+/* Aggiornamento periodico multi-dispositivo con protezione delle modifiche locali. */
+(function(){
+  var refreshInFlight=false,lastRefreshAt=0;
+  var syncKeys=['ergo_eventi','ergo_noleggi','ergo_notifiche','ergo_prodotti'];
+  function hasPendingLocalWrites(){try{return syncKeys.some(function(key){return !!localStorage.getItem('ergo_sync_pending_'+key)})}catch(e){return false}}
+  function hasPendingConteggiWrites(){return !!(typeof conteggiPendingSave!=='undefined'&&conteggiPendingSave)||!!(typeof conteggiSaveInFlight!=='undefined'&&conteggiSaveInFlight)}
+  function dataSignature(){
+    var products=Array.isArray(PRODOTTI)?PRODOTTI.map(function(item){var copy=Object.assign({},item);delete copy.foto;return copy}):[];
+    return JSON.stringify({events:Array.isArray(EVENTI)?EVENTI:[],rentals:Array.isArray(NOLEGGI)?NOLEGGI:[],products:products});
+  }
+  function updateWarning(){
+    if(!user)return;
+    var failed=window.ergoSupabaseReadOk===false||(user.ruolo==='Amministratore'&&window.ergoConteggiReadOk===false);
+    var warning=document.getElementById('ergo-sync-warning');
+    if(!failed){if(warning)warning.remove();return}
+    if(!warning){warning=document.createElement('div');warning.id='ergo-sync-warning';warning.setAttribute('role','status');warning.style.cssText='margin:10px 18px;padding:10px 13px;border:1px solid #f3cf8b;border-radius:10px;background:#fff8e8;color:#7a4b08;font-size:12px;font-weight:650;line-height:1.45';var main=document.querySelector('.main');if(main)main.insertBefore(warning,main.firstChild)}
+    warning.textContent=window.ergoSupabaseReadOk===false?'Aggiornamento non riuscito: restano visibili i dati salvati su questo dispositivo. Riproverò automaticamente quando la connessione è disponibile.':'Conteggi non aggiornati da Supabase: conservo i dati già caricati e riproverò automaticamente.';
+  }
+  window.ergoUpdateSyncWarning=updateWarning;
+  async function refresh(reason){
+    if(refreshInFlight||!user||!window.ergoSupabaseLoad||!navigator.onLine||document.visibilityState==='hidden')return;
+    if(Date.now()-lastRefreshAt<12000||hasPendingLocalWrites())return;
+    if(document.querySelector('.modal-bg.show')||(view==='conteggi'&&conteggiModalVisible))return;
+    refreshInFlight=true;lastRefreshAt=Date.now();
+    var activeUser=user,before='';
+    try{
+      before=dataSignature();
+      var loaded=await window.ergoSupabaseLoad();
+      if(user!==activeUser)return;
+      if(loaded===true){
+        window.ergoSupabaseReadOk=true;
+        var changed=before!==dataSignature();
+        if(changed&&view!=='conteggi'&&view!=='inventario'&&typeof app==='function'){
+          var sx=window.scrollX,sy=window.scrollY,activeView=view;
+          app();
+          if(view===activeView)requestAnimationFrame(function(){window.scrollTo(sx,sy)});
+        }
+      }
+      if(user&&user===activeUser&&user.ruolo==='Amministratore'&&!hasPendingConteggiWrites())await aggiornaConteggiCache(activeUser,true);
+    }catch(err){
+      console.warn('Aggiornamento automatico rinviato',err);
+      if(user===activeUser)window.ergoSupabaseReadOk=false;
+    }finally{
+      refreshInFlight=false;
+      updateWarning();
+    }
+  }
+  window.ergoRefreshSupabaseNow=refresh;
+  window.setInterval(function(){refresh('interval')},30000);
+  window.addEventListener('focus',function(){refresh('focus')});
+  window.addEventListener('online',function(){refresh('online')});
+  document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')refresh('visible')});
 })();
