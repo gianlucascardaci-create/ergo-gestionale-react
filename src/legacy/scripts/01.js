@@ -1219,7 +1219,7 @@ function rigaProdottoLista(p){
    <small><span style="background:${colore};color:#fff;padding:2px 7px;border-radius:6px;font-weight:800;font-size:.6rem;letter-spacing:.04em">${p.categoria||''}</span> · Disp: <b>${maxQta}</b></small>
   </div>
   <div class="qta-box">
-   <input type="number" min="1" max="${maxQta}" value="1" id="qta-${p.codice}" ${maxQta<=0?'disabled':''}>
+   <input type="number" min="0" max="${maxQta}" value="0" id="qta-${p.codice}" onfocus="if(this.value==='0')this.select()" onclick="if(this.value==='0')this.select()" ${maxQta<=0?'disabled':''}>
    <button class="aggiungi" data-codice="${p.codice}" ${maxQta<=0?'disabled':''}>➕ Aggiungi</button>
   </div>
  </div>`;
@@ -1232,7 +1232,7 @@ function agganciaAggiungi(tutti){
    const prod=tutti.find(x=>x.codice===codice);
    if(!prod)return;
    const inp=document.getElementById('qta-'+codice);
-   const qta=parseInt(inp.value)||1;
+   const qta=parseInt(inp.value)||0;
    const disponibile=prod.quantita||0;
    if(qta<=0){alert('La quantità deve essere almeno 1.');return}
    if(qta>disponibile){alert('Quantità non disponibile.\n\nMassimo: '+disponibile+' pezzi.');inp.value=disponibile;return}
