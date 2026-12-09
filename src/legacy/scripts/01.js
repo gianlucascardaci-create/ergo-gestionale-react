@@ -329,17 +329,18 @@ async function doLogin(){
    if(f){
     resetConteggiDataCache();user=f;salvaSessionePersistente(f);UTENTI[f.username]={ruolo:f.ruolo,nome:f.nome,email:f.email,iniziali:(f.nome||f.username).split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase()};
     view='dashboard';filtroFeed='nuove';calMese=new Date().getMonth();calAnno=new Date().getFullYear();invRicerca='';invCategoria='Tutte';invStato='Tutte';listaRicerca='';listaCategoria='Tutte';listaAttrezzature=[];Object.keys(invStatoPerUtente).forEach(function(k){delete invStatoPerUtente[k]});window._ultimoSuggerimentoInventario='';
-    /* Prima sincronizza Supabase: non mostrare la vecchia copia locale del browser. */
-    R.innerHTML='<div class="login-page"><div class="login-box" style="text-align:center"><div class="eyebrow">Sincronizzazione dati</div><h1>Caricamento aggiornamenti…</h1><p class="sub">Sto recuperando eventi, noleggi'+(f.ruolo==='Amministratore'?', Conteggi':'')+' e notifiche da Supabase.</p></div></div>';
+    /* Prima tenta la sincronizzazione; se la rete non risponde, apre la copia locale con avviso. */
+    R.innerHTML='<div class="login-page"><div class="login-box" style="text-align:center"><div class="eyebrow">Sincronizzazione dati</div><h1>Caricamento aggiornamenti…</h1><p class="sub">Verifico eventi, noleggi e notifiche su Supabase. Se il collegamento è lento, aprirò i dati già salvati su questo dispositivo.</p></div></div>';
     if(window.ergoSupabaseLoad){
      var utenteLogin=f;
      Promise.resolve().then(function(){
-      return window.ergoSupabaseSyncPending?window.ergoSupabaseSyncPending():null;
-     }).then(function(){return window.ergoSupabaseLoad();}).then(function(){return user===utenteLogin?preCaricaConteggi(utenteLogin):null;}).then(function(){if(user===utenteLogin&&typeof app==='function')app();}).catch(function(e){
+      return window.ergoSupabaseSyncPending?window.ergoWithTimeout(window.ergoSupabaseSyncPending(),8000,'PENDING_SYNC_TIMEOUT'):null;
+     }).then(function(){return window.ergoSupabaseLoad();}).then(function(){if(user===utenteLogin&&typeof app==='function')app();}).catch(function(e){
      console.error('Sincronizzazione preliminare non completata',e);
       if(user!==utenteLogin)return;
-      R.innerHTML='<div class="login"><div class="login-box"><div class="err">Non ho potuto sincronizzare tutte le modifiche locali con Supabase. Nessun dato è stato aperto o sovrascritto.</div><p class="sub">Controlla la connessione e riprova.</p><button class="btn-login" id="retry-sync">Riprova sincronizzazione</button></div></div>';
-      var retry=document.getElementById('retry-sync');if(retry)retry.onclick=doLogin;
+      if(window.ergoHandleExpiredSession&&window.ergoHandleExpiredSession(e))return;
+      window.ergoSupabaseReadOk=false;
+      if(typeof app==='function')app();
       });
      }else app();
     return;
@@ -6661,6 +6662,11 @@ window.mostraPopupBenvenuto=function(){
 (function(){
   'use strict';
   var wait = window.setTimeout.bind(window);
+  function withTimeout(promise, ms, code){
+    var timer;
+    return Promise.race([Promise.resolve(promise),new Promise(function(_,reject){timer=wait(function(){reject(new Error(code||'REQUEST_TIMEOUT'));},ms);})]).finally(function(){clearTimeout(timer);});
+  }
+  window.ergoWithTimeout=withTimeout;
 
   /*
    * Configurazione: valorizzare uno dei due punti prima del deploy.
@@ -6691,7 +6697,18 @@ window.mostraPopupBenvenuto=function(){
   if(sb){try{setErgoSessionHeader(sessionStorage.getItem('ergo_session_token')||'')}catch(e){}}
   window.ergoSupabaseLogin=async function(username,password){if(!sb)throw new Error('Supabase non configurato');var r=await sb.rpc('ergo_login_username',{p_username:username,p_password:password});if(r.error)throw r.error;var row=(r.data||[])[0];if(!row)return null;setErgoSessionHeader(row.token);return {username:row.username,ruolo:row.ruolo,nome:row.nome,email:row.email||'',iniziali:(row.nome||row.username).split(' ').map(function(x){return x[0]}).slice(0,2).join('').toUpperCase()};};
   window.ergoSupabaseGetAssistantMode=async function(){if(!sb)return 'popup';var r=await sb.rpc('ergo_get_assistant_mode',{p_token:sessionStorage.getItem('ergo_session_token')||''});if(r.error)throw r.error;return r.data==='classic'?'classic':'popup';};
-  window.ergoSupabaseSetAssistantMode=async function(mode){if(!sb)throw new Error('Supabase non configurato');var r=await sb.rpc('ergo_set_assistant_mode',{p_token:sessionStorage.getItem('ergo_session_token')||'',p_mode:mode==='classic'?'classic':'popup'});if(r.error)throw r.error;return r.data;};window.ergoSupabaseConteggiLoad=async function(){if(!sb)throw new Error('Supabase non configurato');var token=sessionStorage.getItem('ergo_session_token')||'',lastError;for(var attempt=0;attempt<3;attempt++){try{var r=await sb.rpc('ergo_conteggi_load',{p_token:token});if(r.error)throw r.error;return r.data||{}}catch(err){lastError=err;var retryable=!err.status||err.status>=500||String(err.code||'').startsWith('08')||String(err.code||'')==='57014';if(!retryable||attempt===2)throw err;await new Promise(function(resolve){setTimeout(resolve,400*(attempt+1))})}}throw lastError};window.ergoSupabaseConteggiSave=async function(dati){if(!sb)throw new Error('Supabase non configurato');var r=await sb.rpc('ergo_conteggi_save',{p_token:sessionStorage.getItem('ergo_session_token')||'',p_dati:dati||{}});if(r.error)throw r.error;return r.data;};
+  window.ergoSupabaseSetAssistantMode=async function(mode){if(!sb)throw new Error('Supabase non configurato');var r=await sb.rpc('ergo_set_assistant_mode',{p_token:sessionStorage.getItem('ergo_session_token')||'',p_mode:mode==='classic'?'classic':'popup'});if(r.error)throw r.error;return r.data;};
+  window.ergoSupabaseConteggiLoad=async function(){
+    if(!sb)throw new Error('Supabase non configurato');
+    var token=sessionStorage.getItem('ergo_session_token')||'',lastError,deadline=Date.now()+12000;
+    for(var attempt=0;attempt<3;attempt++){
+      var remaining=deadline-Date.now();if(remaining<=0)throw lastError||new Error('CONTEGGI_TIMEOUT');
+      try{var r=await withTimeout(sb.rpc('ergo_conteggi_load',{p_token:token}),remaining,'CONTEGGI_TIMEOUT');if(r.error)throw r.error;return r.data||{}}
+      catch(err){lastError=err;var retryable=err.message!=='CONTEGGI_TIMEOUT'&&(!err.status||err.status>=500||String(err.code||'').startsWith('08')||String(err.code||'')==='57014');if(!retryable||attempt===2||Date.now()>=deadline)throw err;await new Promise(function(resolve){setTimeout(resolve,400*(attempt+1))})}
+    }
+    throw lastError;
+  };
+  window.ergoSupabaseConteggiSave=async function(dati){if(!sb)throw new Error('Supabase non configurato');var r=await sb.rpc('ergo_conteggi_save',{p_token:sessionStorage.getItem('ergo_session_token')||'',p_dati:dati||{}});if(r.error)throw r.error;return r.data;};
   window.ergoSupabaseBootstrap=async function(username,password,nome){if(!sb)throw new Error('Supabase non configurato');var r=await sb.rpc('ergo_bootstrap_admin',{p_username:username,p_password:password,p_nome:nome||'Amministratore'});if(r.error)throw r.error;return r.data;};
   window.ergoSupabaseBootstrapAvailable=async function(){if(!sb)return false;var r=await sb.rpc('ergo_bootstrap_available');if(r.error)throw r.error;return r.data===true;};
   window.ergoSupabaseListUsers=async function(){if(!sb) return [];var r=await sb.rpc('ergo_admin_list_users',{p_token:sessionStorage.getItem('ergo_session_token')||''});if(r.error)throw r.error;return r.data||[];};
@@ -6700,6 +6717,8 @@ window.mostraPopupBenvenuto=function(){
 
   var syncTimer = null;
   var syncing = false;
+  var assistantModeLoadedFor = '';
+  var pendingSyncInFlight = null;
   var localCollectionRevision = 0;
   var collections = {
     'ergo_eventi':'evento',
@@ -6786,19 +6805,24 @@ window.mostraPopupBenvenuto=function(){
   window.ergoSupabaseSyncEvents=async function(rows){var clean=mergeCanonicalEvents(rows);originalSetItem.call(localStorage,'ergo_eventi',JSON.stringify(clean));var result=await syncRemoteCollection('evento',clean);clearPending('ergo_eventi');return result;};
   window.ergoSupabaseSyncRentals=async function(rows){var result=await syncRemoteCollection('noleggio',rows);clearPending('ergo_noleggi');return result;};
 
-  window.ergoSupabaseSyncPending=async function(){
-    if(!sb)throw new Error('SUPABASE_NON_CONFIGURATO');
-    var wasSyncing=syncing;syncing=false;
-    try{
-      var keys=Object.keys(collections);
-      for(var i=0;i<keys.length;i++){
-        var key=keys[i];
-        if(!localStorage.getItem(pendingKey(key)))continue;
-        var rows=[];try{rows=JSON.parse(localStorage.getItem(key)||'[]');}catch(e){rows=[];}
-        await upsertCollection(collections[key],rows);
-        clearPending(key);
-      }
-    }finally{syncing=wasSyncing;}
+  window.ergoSupabaseSyncPending=function(){
+    if(pendingSyncInFlight)return pendingSyncInFlight;
+    var task=(async function(){
+      if(!sb)throw new Error('SUPABASE_NON_CONFIGURATO');
+      var wasSyncing=syncing;syncing=false;
+      try{
+        var keys=Object.keys(collections);
+        for(var i=0;i<keys.length;i++){
+          var key=keys[i];
+          if(!localStorage.getItem(pendingKey(key)))continue;
+          var rows=[];try{rows=JSON.parse(localStorage.getItem(key)||'[]');}catch(e){rows=[];}
+          await upsertCollection(collections[key],rows);
+          clearPending(key);
+        }
+      }finally{syncing=wasSyncing;}
+    })();
+    pendingSyncInFlight=task.finally(function(){pendingSyncInFlight=null;});
+    return pendingSyncInFlight;
   };
 
   /* Evita richieste ripetute: una singola operazione batch per collezione. */
@@ -6918,11 +6942,26 @@ window.mostraPopupBenvenuto=function(){
     try{var r=await sb.storage.from('immagini_prodotti').createSignedUrl(prod.foto_path,3600);if(!r.error&&r.data)prod.foto=r.data.signedUrl;}catch(e){console.warn('Anteprima foto non disponibile',e)}
     return prod;
   }
+  var productPhotoRefreshPromise=null;
   async function refreshProductPhotoUrls(){
     if(!sb||!Array.isArray(PRODOTTI)||!PRODOTTI.length)return;
-    for(const product of PRODOTTI) await firmaFotoProdotto(product);
-    try{originalSetItem.call(localStorage,'ergo_prodotti',JSON.stringify(PRODOTTI));}catch(e){}
-    if(typeof view!=='undefined'&&view==='inventario'&&typeof inv==='function'){var invPage=document.getElementById('pc');if(invPage)inv(invPage);}
+    var hasPhotos=PRODOTTI.some(function(product){return product&&product.foto_path;});
+    if(!hasPhotos)return;
+    if(productPhotoRefreshPromise)return productPhotoRefreshPromise;
+    var now=Date.now(),last=0;
+    try{last=Number(localStorage.getItem('ergo_product_photo_refresh_at')||0);}catch(e){}
+    var missingPhoto=PRODOTTI.some(function(product){return product&&product.foto_path&&!product.foto;});
+    if(now-last<120000||(!missingPhoto&&now-last<45*60*1000))return;
+    productPhotoRefreshPromise=(async function(){
+      var targets=PRODOTTI.slice();
+      for(const product of targets) await firmaFotoProdotto(product);
+      var byKey={};
+      targets.forEach(function(product){if(product&&product.foto_path&&product.foto)byKey[String(product.codice)+'|'+String(product.foto_path)]=product.foto;});
+      PRODOTTI.forEach(function(product){var photo=product&&byKey[String(product.codice)+'|'+String(product.foto_path)];if(photo)product.foto=photo;});
+      try{originalSetItem.call(localStorage,'ergo_prodotti',JSON.stringify(PRODOTTI));originalSetItem.call(localStorage,'ergo_product_photo_refresh_at',String(Date.now()));}catch(e){}
+      if(typeof view!=='undefined'&&view==='inventario'&&typeof inv==='function'){var invPage=document.getElementById('pc');if(invPage)inv(invPage);}
+    })();
+    try{return await productPhotoRefreshPromise;}finally{productPhotoRefreshPromise=null;}
   }
   function dataEventoLocale(row){
     var raw=String(row.data||'').slice(0,10);
@@ -6973,9 +7012,14 @@ window.mostraPopupBenvenuto=function(){
       var loadRevision=localCollectionRevision;
       var token=sessionStorage.getItem('ergo_session_token')||'';
       if(!token) throw new Error('SESSIONE_ASSENTE');
-      try{if(window.ergoSupabaseGetAssistantMode)ergoAssistantMode=await window.ergoSupabaseGetAssistantMode();}catch(modeErr){console.warn('Modalità assistente globale non disponibile: uso popup',modeErr);ergoAssistantMode='popup';}
-      var read=await sb.rpc('ergo_read_data',{p_token:token});
+      var modePromise=null;
+      if(user&&window.ergoSupabaseGetAssistantMode&&assistantModeLoadedFor!==user.username){
+        var modeUser=user;assistantModeLoadedFor=modeUser.username;
+        modePromise=Promise.resolve().then(function(){return withTimeout(window.ergoSupabaseGetAssistantMode(),3500,'ASSISTANT_MODE_TIMEOUT');}).then(function(mode){if(user!==modeUser)return;ergoAssistantMode=mode==='classic'?'classic':'popup';var modeButton=document.getElementById('assistant-mode-toggle');if(modeButton)modeButton.textContent=ergoAssistantMode==='popup'?'Popup':'Assistente';}).catch(function(modeErr){console.warn('Modalità assistente globale non disponibile: uso popup',modeErr);if(user===modeUser)ergoAssistantMode='popup';});
+      }
+      var read=await withTimeout(sb.rpc('ergo_read_data',{p_token:token}),10000,'SUPABASE_READ_TIMEOUT');
       if(read.error) throw read.error;
+      if(modePromise)await modePromise;
       var payload=read.data||{};
       var products={data:payload.products||[],error:null};
       var rentals={data:payload.rentals||[],error:null};
@@ -6986,6 +7030,8 @@ window.mostraPopupBenvenuto=function(){
         /* La creazione è immutabile: se il record locale contiene la data originale,
            non la sostituiamo con la data dell'ultimo upsert remoto. */
         if(local&&local.createdAt)mapped.createdAt=local.createdAt;
+        if(local&&!row.qr_token&&local.qrToken)mapped.qrToken=local.qrToken;
+        if(local&&local.foto_path&&local.foto_path===mapped.foto_path&&local.foto)mapped.foto=local.foto;
         return mapped;
       });
       /* Quando Supabase risponde correttamente, il database è la fonte unica:
@@ -6993,23 +7039,23 @@ window.mostraPopupBenvenuto=function(){
          cancellazione remota. */
       var pRows=remoteProducts.slice();
       var nRows=(rentals.data||[]).map(mapRental), eRows=mergeCanonicalEvents((events.data||[]).map(mapEvent));
-      for(const product of pRows) await firmaFotoProdotto(product);
       if(localCollectionRevision!==loadRevision){
         console.warn('Caricamento Supabase non applicato: sono intervenute modifiche locali più recenti');
         return false;
       }
       /* Migrazione trasparente: assegna e salva un token ai prodotti storici privi di QR. */
+      var qrMigrationRows=[];
       for(var qi=0;qi<(products.data||[]).length;qi++){
         var rawProduct=products.data[qi], mappedProduct=pRows[qi];
-        if(rawProduct&&!rawProduct.qr_token&&mappedProduct&&mappedProduct.qrToken){
-          try{await sb.rpc('ergo_sync_products',{p_token:token,p_rows:[mappedProduct]});}catch(qe){console.warn('Token QR non salvato per prodotto storico',rawProduct.codice,qe)}
-        }
+        if(rawProduct&&!rawProduct.qr_token&&mappedProduct&&mappedProduct.qrToken)qrMigrationRows.push(mappedProduct);
       }
       originalSetItem.call(localStorage,'ergo_prodotti',JSON.stringify(pRows));
       originalSetItem.call(localStorage,'ergo_noleggi',JSON.stringify(nRows));
       originalSetItem.call(localStorage,'ergo_eventi',JSON.stringify(eRows));
       PRODOTTI.splice(0,PRODOTTI.length,...pRows);
       EVENTI.splice(0,EVENTI.length,...eRows); NOLEGGI.splice(0,NOLEGGI.length,...nRows);
+      refreshProductPhotoUrls().catch(function(photoErr){console.warn('Aggiornamento foto prodotti rinviato',photoErr)});
+      if(qrMigrationRows.length)withTimeout(sb.rpc('ergo_sync_products',{p_token:token,p_rows:qrMigrationRows}),8000,'PRODUCT_QR_MIGRATION_TIMEOUT').catch(function(qe){console.warn('Token QR non salvati per alcuni prodotti storici',qe)});
       /* Le foto Supabase sono URL firmati: ridisegniamo l'inventario dopo il refresh,
          evitando di lasciare a video la copia locale con URL scaduti. */
       if(typeof view!=='undefined'&&view==='inventario'){var invPage=document.getElementById('pc');if(invPage&&typeof inv==='function')inv(invPage);}
@@ -7466,7 +7512,7 @@ window.mostraPopupBenvenuto=function(){
   /* Anche il ripristino PWA rispetta l’ordine: pending locale, lettura Supabase,
      poi apertura dell’app. */
   R.innerHTML='<div class="login-page"><div class="login-box" style="text-align:center"><div class="eyebrow">Sincronizzazione dati</div><h1>Caricamento aggiornamenti…</h1><p class="sub">Verifico le modifiche locali prima di aprire il gestionale.</p></div></div>';
-  Promise.resolve().then(function(){return window.ergoSupabaseSyncPending?window.ergoSupabaseSyncPending():null;}).then(function(){return window.ergoSupabaseLoad?window.ergoSupabaseLoad():null;}).then(function(){return user&&user.ruolo==='Amministratore'?preCaricaConteggi(user):null;}).then(function(){if(typeof app==='function')app();}).catch(function(e){console.warn('Sincronizzazione dopo ripristino rinviata',e);if(window.ergoHandleExpiredSession&&window.ergoHandleExpiredSession(e))return;if(typeof app==='function')app();});
+  Promise.resolve().then(function(){return window.ergoSupabaseSyncPending?window.ergoWithTimeout(window.ergoSupabaseSyncPending(),8000,'PENDING_SYNC_TIMEOUT'):null;}).then(function(){return window.ergoSupabaseLoad?window.ergoSupabaseLoad():null;}).then(function(){if(typeof app==='function')app();}).catch(function(e){console.warn('Sincronizzazione dopo ripristino rinviata',e);if(window.ergoHandleExpiredSession&&window.ergoHandleExpiredSession(e))return;window.ergoSupabaseReadOk=false;if(typeof app==='function')app();});
  },80);
 })();
 
@@ -7495,6 +7541,7 @@ window.mostraPopupBenvenuto=function(){
 /* Aggiornamento periodico multi-dispositivo con protezione delle modifiche locali. */
 (function(){
   var refreshInFlight=false,lastRefreshAt=0;
+  var pendingSyncRetryInFlight=false;
   var syncKeys=['ergo_eventi','ergo_noleggi','ergo_notifiche','ergo_prodotti'];
   function hasPendingLocalWrites(){try{return syncKeys.some(function(key){return !!localStorage.getItem('ergo_sync_pending_'+key)})}catch(e){return false}}
   function hasPendingConteggiWrites(){return !!(typeof conteggiPendingSave!=='undefined'&&conteggiPendingSave)||!!(typeof conteggiSaveInFlight!=='undefined'&&conteggiSaveInFlight)}
@@ -7513,7 +7560,11 @@ window.mostraPopupBenvenuto=function(){
   window.ergoUpdateSyncWarning=updateWarning;
   async function refresh(reason){
     if(refreshInFlight||!user||!window.ergoSupabaseLoad||!navigator.onLine||document.visibilityState==='hidden')return;
-    if(Date.now()-lastRefreshAt<12000||hasPendingLocalWrites())return;
+    if(Date.now()-lastRefreshAt<12000)return;
+    if(hasPendingLocalWrites()){
+      if(!pendingSyncRetryInFlight&&window.ergoSupabaseSyncPending){pendingSyncRetryInFlight=true;window.ergoSupabaseSyncPending().catch(function(err){console.warn('Nuovo tentativo di sincronizzazione locale rinviato',err)}).finally(function(){pendingSyncRetryInFlight=false;});}
+      return;
+    }
     if(document.querySelector('.modal-bg.show')||(view==='conteggi'&&conteggiModalVisible))return;
     refreshInFlight=true;lastRefreshAt=Date.now();
     var activeUser=user,before='';
@@ -7530,7 +7581,7 @@ window.mostraPopupBenvenuto=function(){
           if(view===activeView)requestAnimationFrame(function(){window.scrollTo(sx,sy)});
         }
       }
-      if(user&&user===activeUser&&user.ruolo==='Amministratore'&&!hasPendingConteggiWrites())await aggiornaConteggiCache(activeUser,true);
+      if(user&&user===activeUser&&user.ruolo==='Amministratore'&&!hasPendingConteggiWrites()&&(view==='conteggi'||conteggiCacheUsername===activeUser.username))await aggiornaConteggiCache(activeUser,true);
     }catch(err){
       console.warn('Aggiornamento automatico rinviato',err);
       if(user===activeUser)window.ergoSupabaseReadOk=false;
