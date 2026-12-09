@@ -839,3 +839,9 @@ h1.title{font-size:clamp(1.8rem,3vw,2.6rem);margin-top:8px;line-height:1.08}
 @media(max-width:560px){.ergo-confirm-overlay{padding:12px}.ergo-confirm-card{padding:26px 17px 18px;border-radius:20px}.ergo-confirm-action{min-width:130px}.form-section{padding:13px;border-radius:14px}}
 
 .lista-search-destra{margin-bottom:12px}
+
+
+/* Conteggi: use the full workspace width instead of the generic 1300px page cap. */
+.page.conteggi-host{width:100%;max-width:none;margin:0;padding:24px clamp(16px,2vw,36px);box-sizing:border-box}
+.page.conteggi-host iframe{display:block;width:100%;max-width:100%}
+@media(max-width:700px){.page.conteggi-host{padding:14px 10px}}
