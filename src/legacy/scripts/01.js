@@ -431,7 +431,7 @@ function app(){
  else if(view==='calendario')cal(pc);
  else if(view==='ruoli')ruoli(pc);
  else if(view==='liste')lista(pc);
-else if(view==='conteggi'&&user.ruolo==='Amministratore'){pc.innerHTML='<div class="page conteggi-host"><iframe id="conteggi-frame" title="Conteggi" src="/conteggi-demo/index.html?v=trial-11&embedded=1" style="display:block;width:100%;height:600px;min-height:0;border:0;background:#f7f8fb"></iframe></div>';const f=document.getElementById('conteggi-frame');if(f)f.onload=()=>f.contentWindow.postMessage({type:'conteggi-view',view:conteggiSection},'*');}
+else if(view==='conteggi'&&user.ruolo==='Amministratore'){pc.innerHTML='<div class="page conteggi-host"><iframe id="conteggi-frame" title="Conteggi" src="/conteggi-demo/index.html?v=trial-12&embedded=1" style="display:block;width:100%;height:600px;min-height:0;border:0;background:#f7f8fb"></iframe></div>';const f=document.getElementById('conteggi-frame');if(f)f.onload=()=>f.contentWindow.postMessage({type:'conteggi-view',view:conteggiSection},'*');}
  else pc.innerHTML=`<div class="page"><p class="eyebrow">Sezione</p><h1 class="title">${titolo}</h1><p class="lede">In costruzione…</p></div>`;
  if(window.ergoUpdateSyncWarning)window.ergoUpdateSyncWarning();
 }
