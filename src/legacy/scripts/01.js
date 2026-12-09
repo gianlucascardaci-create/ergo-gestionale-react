@@ -16,11 +16,11 @@ const NOTIFICHE=[];
    PERMESSI
    ============================================================ */
 function puoVedere(r,c){
- const m={'Amministratore':['evento','noleggio'],'Wedding':['evento'],'Cucina':['evento'],'Sala':['evento'],'Magazzino':['evento','noleggio'],'Magazzino2':['noleggio']};
+ const m={'Amministratore':['evento','noleggio'],'Amministratore Scardaci':['evento','noleggio'],'Wedding':['evento'],'Cucina':['evento'],'Sala':['evento'],'Magazzino':['evento','noleggio'],'Magazzino2':['noleggio']};
  return (m[r]||[]).includes(c);
 }
 function puoCreare(r,c){
- const m={'Amministratore':['evento','noleggio'],'Wedding':['evento'],'Cucina':[],'Sala':[],'Magazzino':[],'Magazzino2':['noleggio']};
+ const m={'Amministratore':['evento','noleggio'],'Amministratore Scardaci':['evento','noleggio'],'Wedding':['evento'],'Cucina':[],'Sala':[],'Magazzino':[],'Magazzino2':['noleggio']};
  return (m[r]||[]).includes(c);
 }
 
@@ -1332,7 +1332,7 @@ function ruoli(el){
   </div>
   <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:14px">
    ${listaUtenti.map(u=>{
-    const isAdm=u.ruolo==='Amministratore';
+    const isAdm=isAdminLikeRole(u.ruolo);
     const col=coloreRuolo(u.ruolo);
     const ini=(u.nome||u.username).split(' ').map(x=>x[0]).slice(0,2).join('').toUpperCase();
     return `<div class="ruolo-card">
