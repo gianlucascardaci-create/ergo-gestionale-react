@@ -6727,6 +6727,7 @@ window.mostraPopupBenvenuto=function(){
 
   var syncTimer = null;
   var syncing = false;
+  var loadInFlight = null;
   var assistantModeLoadedFor = '';
   var pendingSyncInFlight = null;
   var localCollectionRevision = 0;
@@ -7016,7 +7017,11 @@ window.mostraPopupBenvenuto=function(){
     }catch(e){console.warn('Pulizia allegati rinviata',e)}
   }
   async function loadSupabase(){
-    if(!sb||syncing) return false;
+    if(!sb)return false;
+    if(syncing)return loadInFlight||false;
+    var loadSucceeded=false,completeLoad;
+    var currentLoad=new Promise(function(resolve){completeLoad=resolve;});
+    loadInFlight=currentLoad;
     try{
       syncing=true;
       var loadRevision=localCollectionRevision;
@@ -7076,9 +7081,10 @@ window.mostraPopupBenvenuto=function(){
       }
       window.ergoSupabaseReadOk=true;
       /* La dashboard viene renderizzata dal flusso di login dopo la sincronizzazione. */
+      loadSucceeded=true;
       return true;
     }catch(e){ console.warn('Dati Streamlit/Supabase non disponibili: uso il fallback locale',e);if(typeof user!=='undefined'&&user)window.ergoSupabaseReadOk=false;if(window.ergoHandleExpiredSession)window.ergoHandleExpiredSession(e);return false; }
-    finally{ syncing=false; }
+    finally{syncing=false;completeLoad(loadSucceeded);if(loadInFlight===currentLoad)loadInFlight=null;}
   }
   window.ergoSupabaseLoad = loadSupabase;
   if(!window.ergoProductPhotoRefreshTimer)window.ergoProductPhotoRefreshTimer=window.setInterval(refreshProductPhotoUrls,50*60*1000);
