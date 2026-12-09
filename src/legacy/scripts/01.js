@@ -46,7 +46,7 @@ function tempoFa(iso){
 /* ============================================================
    STATO GLOBALE
    ============================================================ */
-let user=null,view='dashboard',timer=null,filtroFeed='nuove';
+let user=null,view='dashboard',timer=null,filtroFeed='nuove',conteggiSection='dashboard';
 let ergoAssistantMode='popup';
 let ergoInstallPrompt=null;
 function salvaSessionePersistente(utente){
@@ -118,6 +118,9 @@ const NAV=[
  {id:'ruoli',label:'Ruoli',icon:'👥',r:['Amministratore']},
  {id:'conteggi',label:'Conteggi',icon:'▣',r:['Amministratore']}
 ];
+
+
+(function(){var st=document.createElement('style');st.textContent='.conteggi-nav-wrap{width:100%}.conteggi-subnav{display:grid;gap:2px;margin:2px 0 6px 34px;padding-left:9px;border-left:1px solid #dbe4ef}.conteggi-subnav button{border:0;background:transparent;color:#7b8798;text-align:left;padding:7px 8px;border-radius:7px;font-size:11px;cursor:pointer}.conteggi-subnav button:hover,.conteggi-subnav button.active{background:#eef4fb;color:#083278;font-weight:800}.conteggi-chevron{font-size:12px;color:inherit}';document.head.appendChild(st)})();
 
 /* ============================================================
    UTILITÀ TESTO
@@ -350,7 +353,7 @@ function mostraBootstrap(){
 function app(){
  if(timer){clearInterval(timer);timer=null}
  const voci=NAV.filter(v=>v.r.includes(user.ruolo));
- const titolo=(voci.find(v=>v.id===view)||{}).label||'Panoramica';
+ const titolo=view==='conteggi'?'Conteggi':(voci.find(v=>v.id===view)||{}).label||'Panoramica';
  R.innerHTML=`<div class="app">
   <aside class="sidebar" id="sb">
    <div class="brand">
@@ -384,11 +387,15 @@ function app(){
  </div>`;
  const nav=document.getElementById('nav');
  voci.forEach(v=>{
-  const b=document.createElement('button');
-  b.className=v.id===view?'on':'';
-  b.innerHTML=`<span style="width:22px;text-align:center">${v.icon}</span><span>${v.label}</span>`;
-  b.onclick=()=>{view=v.id;app()};
-  nav.appendChild(b);
+  if(v.id==='conteggi'){
+   const wrap=document.createElement('div');wrap.className='conteggi-nav-wrap';
+   const b=document.createElement('button');b.className=view==='conteggi'?'on':'';b.innerHTML=`<span style="width:22px;text-align:center">${v.icon}</span><span style="flex:1">${v.label}</span><span class="conteggi-chevron">${view==='conteggi'?'⌃':'⌄'}</span>`;
+   b.onclick=()=>{view='conteggi';conteggiSection='dashboard';app()};wrap.appendChild(b);
+   const sub=document.createElement('div');sub.className='conteggi-subnav';sub.style.display=view==='conteggi'?'grid':'none';
+   [['dashboard','Dashboard'],['noleggi','Noleggi'],['incassi','Incassi'],['ragazzi','Ragazzi'],['segretaria','Segretaria'],['trasporto','Trasporto'],['extra','Costi extra'],['confronto','Confronto anni']].forEach(([id,label])=>{const x=document.createElement('button');x.type='button';x.className=conteggiSection===id?'active':'';x.textContent=label;x.onclick=()=>{conteggiSection=id;document.querySelectorAll('.conteggi-subnav button').forEach(y=>y.classList.toggle('active',y===x));const f=document.getElementById('conteggi-frame');if(f&&f.contentWindow)f.contentWindow.postMessage({type:'conteggi-view',view:id},'*')};sub.appendChild(x)});
+   wrap.appendChild(sub);nav.appendChild(wrap);return;
+  }
+  const b=document.createElement('button');b.className=v.id===view?'on':'';b.innerHTML=`<span style="width:22px;text-align:center">${v.icon}</span><span>${v.label}</span>`;b.onclick=()=>{view=v.id;app()};nav.appendChild(b);
  });
  document.getElementById('mm').onclick=()=>document.getElementById('sb').classList.toggle('open');
  const installButton=document.getElementById('install-app');
@@ -402,7 +409,7 @@ function app(){
  else if(view==='calendario')cal(pc);
  else if(view==='ruoli')ruoli(pc);
  else if(view==='liste')lista(pc);
- else if(view==='conteggi'&&user.ruolo==='Amministratore'){pc.innerHTML='<div class="page conteggi-host"><iframe title="Conteggi demo" src="/conteggi-demo/index.html?v=trial-1" style="display:block;width:100%;height:calc(100vh - 150px);min-height:780px;border:1px solid #e5e9f0;border-radius:18px;background:#f7f8fb"></iframe></div>';}
+else if(view==='conteggi'&&user.ruolo==='Amministratore'){pc.innerHTML='<div class="page conteggi-host"><iframe id="conteggi-frame" title="Conteggi" src="/conteggi-demo/index.html?v=trial-2&embedded=1" style="display:block;width:100%;height:calc(100vh - 150px);min-height:780px;border:0;background:#f7f8fb"></iframe></div>';const f=document.getElementById('conteggi-frame');if(f)f.onload=()=>f.contentWindow.postMessage({type:'conteggi-view',view:conteggiSection},'*');}
  else pc.innerHTML=`<div class="page"><p class="eyebrow">Sezione</p><h1 class="title">${titolo}</h1><p class="lede">In costruzione…</p></div>`;
 }
 /* ============================================================
