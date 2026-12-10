@@ -335,11 +335,11 @@ async function doLogin(){
      var utenteLogin=f;
      Promise.resolve().then(function(){
       return window.ergoSupabaseSyncPending?window.ergoWithTimeout(window.ergoSupabaseSyncPending(),8000,'PENDING_SYNC_TIMEOUT'):null;
-     }).then(function(){return window.ergoSupabaseLoad();}).then(function(){if(user===utenteLogin){if(typeof app==='function')app();preCaricaConteggiInBackground(utenteLogin);}}).catch(function(e){
+     }).catch(function(syncErr){window.ergoPendingWriteSyncFailed=true;console.warn('Modifiche locali non sincronizzate; continuo con la lettura remota',syncErr);}).then(function(){return window.ergoSupabaseLoad();}).then(function(){if(user===utenteLogin){if(typeof app==='function')app();preCaricaConteggiInBackground(utenteLogin);}}).catch(function(e){
      console.error('Sincronizzazione preliminare non completata',e);
       if(user!==utenteLogin)return;
       if(window.ergoHandleExpiredSession&&window.ergoHandleExpiredSession(e))return;
-      window.ergoSupabaseReadOk=false;
+      if(window.ergoSupabaseReadOk!==true)window.ergoSupabaseReadOk=false;
       if(typeof app==='function')app();
       preCaricaConteggiInBackground(utenteLogin);
       });
@@ -6764,7 +6764,8 @@ window.mostraPopupBenvenuto=function(){
     return {client_id:n.clientId||n.id||null,titolo:n.titolo,inizio:n.inizio,fine:n.fine,stato:n.stato||'confermato',location:n.location||'',referente:n.referente||'',telefono:n.telefono||'',note:n.note||'',bolla:b.name||n.bolla||'Nessun file',ddt:d.name||n.ddt||'Nessun file',vario:v.name||n.vario||'Nessun file',bolla_url:b.url||n.bolla_url||null,ddt_url:d.url||n.ddt_url||null,vario_url:v.url||n.vario_url||null,bolla_path:b.path||n.bolla_path||null,ddt_path:d.path||n.ddt_path||null,vario_path:v.path||n.vario_path||null,bolla_mime:b.mime||n.bolla_mime||null,ddt_mime:d.mime||n.ddt_mime||null,vario_mime:v.mime||n.vario_mime||null};
   }
   async function upsertCollection(kind, rows){
-    if(!sb || !Array.isArray(rows) || syncing) return;
+    if(!sb) throw new Error('SUPABASE_NON_CONFIGURATO');
+    if(!Array.isArray(rows)) throw new Error('COLLEZIONE_NON_VALIDA:'+kind);
     var token=sessionStorage.getItem('ergo_session_token')||'';
     if(!token) throw new Error('SESSIONE_ASSENTE');
     if(kind==='prodotto'){
@@ -6787,50 +6788,55 @@ window.mostraPopupBenvenuto=function(){
     }
   }
   function pendingKey(key){return 'ergo_sync_pending_'+key;}
-  function markPending(key){try{localStorage.setItem(pendingKey(key),String(Date.now()));}catch(e){}}
+  var pendingWriteSequence=0;
+  function markPending(key){var marker=String(Date.now())+'-'+(++pendingWriteSequence);try{localStorage.setItem(pendingKey(key),marker);}catch(e){}return marker;}
   function clearPending(key){try{localStorage.removeItem(pendingKey(key));}catch(e){}}
+  function finishPendingWrite(key,marker){localCollectionRevision++;if(localStorage.getItem(pendingKey(key))===marker)clearPending(key);else window.ergoPendingWriteSyncFailed=true;refreshPendingWriteStatus();}
+  function refreshPendingWriteStatus(){if(!Object.keys(collections).some(function(key){return !!localStorage.getItem(pendingKey(key))}))window.ergoPendingWriteSyncFailed=false;if(window.ergoUpdateSyncWarning)window.ergoUpdateSyncWarning();}
   function scheduleSync(key){
     if(!sb || !collections[key]) return;
     markPending(key);
     clearTimeout(syncTimer);
     syncTimer=wait(async function(){
       try{
+        var marker=localStorage.getItem(pendingKey(key));
         var rows=JSON.parse(localStorage.getItem(key)||'[]');
         await upsertCollection(collections[key],rows);
-        clearPending(key);
-      }catch(e){ console.warn('Sincronizzazione Supabase rinviata',e); }
+        finishPendingWrite(key,marker);
+      }catch(e){ window.ergoPendingWriteSyncFailed=true;console.warn('Sincronizzazione Supabase rinviata',e);if(window.ergoUpdateSyncWarning)window.ergoUpdateSyncWarning(); }
     },700);
   }
   window.ergoSupabaseSyncProducts=async function(rows){
     if(!sb) throw new Error('Supabase non configurato');
-    var wasSyncing=syncing; syncing=false;
-    try{await upsertCollection('prodotto',Array.isArray(rows)?rows:[]);clearPending('ergo_prodotti');}
-    finally{syncing=wasSyncing;}
+    localCollectionRevision++;
+    var marker=markPending('ergo_prodotti');
+    try{await upsertCollection('prodotto',rows);finishPendingWrite('ergo_prodotti',marker);}
+    catch(e){window.ergoPendingWriteSyncFailed=true;if(window.ergoUpdateSyncWarning)window.ergoUpdateSyncWarning();throw e;}
   };
   async function syncRemoteCollection(kind,rows){
     if(!sb) throw new Error('Supabase non configurato');
-    var wasSyncing=syncing; syncing=false;
-    try{await upsertCollection(kind,Array.isArray(rows)?rows:[]);}
-    finally{syncing=wasSyncing;}
+    await upsertCollection(kind,rows);
   }
-  window.ergoSupabaseSyncEvents=async function(rows){var clean=mergeCanonicalEvents(rows);originalSetItem.call(localStorage,'ergo_eventi',JSON.stringify(clean));var result=await syncRemoteCollection('evento',clean);clearPending('ergo_eventi');return result;};
-  window.ergoSupabaseSyncRentals=async function(rows){var result=await syncRemoteCollection('noleggio',rows);clearPending('ergo_noleggi');return result;};
+  window.ergoSupabaseSyncEvents=async function(rows){var clean=mergeCanonicalEvents(rows);originalSetItem.call(localStorage,'ergo_eventi',JSON.stringify(clean));localCollectionRevision++;var marker=markPending('ergo_eventi');try{var result=await syncRemoteCollection('evento',clean);finishPendingWrite('ergo_eventi',marker);return result;}catch(e){window.ergoPendingWriteSyncFailed=true;if(window.ergoUpdateSyncWarning)window.ergoUpdateSyncWarning();throw e;}};
+  window.ergoSupabaseSyncRentals=async function(rows){localCollectionRevision++;var marker=markPending('ergo_noleggi');try{var result=await syncRemoteCollection('noleggio',rows);finishPendingWrite('ergo_noleggi',marker);return result;}catch(e){window.ergoPendingWriteSyncFailed=true;if(window.ergoUpdateSyncWarning)window.ergoUpdateSyncWarning();throw e;}};
 
   window.ergoSupabaseSyncPending=function(){
     if(pendingSyncInFlight)return pendingSyncInFlight;
     var task=(async function(){
       if(!sb)throw new Error('SUPABASE_NON_CONFIGURATO');
-      var wasSyncing=syncing;syncing=false;
       try{
         var keys=Object.keys(collections);
         for(var i=0;i<keys.length;i++){
           var key=keys[i];
-          if(!localStorage.getItem(pendingKey(key)))continue;
-          var rows=[];try{rows=JSON.parse(localStorage.getItem(key)||'[]');}catch(e){rows=[];}
+          var marker=localStorage.getItem(pendingKey(key));
+          if(!marker)continue;
+          var rows=JSON.parse(localStorage.getItem(key)||'[]');
           await upsertCollection(collections[key],rows);
-          clearPending(key);
+          finishPendingWrite(key,marker);
         }
-      }finally{syncing=wasSyncing;}
+        window.ergoPendingWriteSyncFailed=keys.some(function(key){return !!localStorage.getItem(pendingKey(key));});
+      }catch(syncErr){window.ergoPendingWriteSyncFailed=true;throw syncErr;}
+      finally{if(window.ergoUpdateSyncWarning)window.ergoUpdateSyncWarning();}
     })();
     pendingSyncInFlight=task.finally(function(){pendingSyncInFlight=null;});
     return pendingSyncInFlight;
@@ -6840,7 +6846,7 @@ window.mostraPopupBenvenuto=function(){
   var originalSetItem = Storage.prototype.setItem;
   Storage.prototype.setItem = function(key,value){
     originalSetItem.call(this,key,value);
-    if(collections[key]) scheduleSync(key);
+    if(collections[key]){localCollectionRevision++;scheduleSync(key);}
   };
 
   window.ergoDataUrlToFile=function(dataUrl,name){
@@ -7019,7 +7025,7 @@ window.mostraPopupBenvenuto=function(){
   async function loadSupabase(){
     if(!sb)return false;
     if(syncing)return loadInFlight||false;
-    var loadSucceeded=false,completeLoad;
+    var loadSucceeded=false,remoteReadSucceeded=false,completeLoad;
     var currentLoad=new Promise(function(resolve){completeLoad=resolve;});
     loadInFlight=currentLoad;
     try{
@@ -7034,15 +7040,19 @@ window.mostraPopupBenvenuto=function(){
       }
       var read=await withTimeout(sb.rpc('ergo_read_data',{p_token:token}),10000,'SUPABASE_READ_TIMEOUT');
       if(read.error) throw read.error;
+      remoteReadSucceeded=true;
       /* La lettura remota è riuscita: un conflitto di revisione locale successivo
          può impedire l'applicazione dei dati, ma non è un errore di connessione. */
       window.ergoSupabaseReadOk=true;
+      window.ergoSupabaseLocalApplyError=false;
       if(modePromise)await modePromise;
       var payload=read.data||{};
       var products={data:payload.products||[],error:null};
       var rentals={data:payload.rentals||[],error:null};
       var events={data:payload.events||[],error:null};
-      var localProducts=[]; try{localProducts=JSON.parse(localStorage.getItem('ergo_prodotti')||'[]');}catch(e){localProducts=[];}
+      var pendingProducts=!!localStorage.getItem('ergo_sync_pending_ergo_prodotti'),pendingRentals=!!localStorage.getItem('ergo_sync_pending_ergo_noleggi'),pendingEvents=!!localStorage.getItem('ergo_sync_pending_ergo_eventi');
+      function localRows(key,fallback){var pending=!!localStorage.getItem(pendingKey(key));try{var rows=JSON.parse(localStorage.getItem(key)||'[]');if(Array.isArray(rows))return rows;if(pending)throw new Error('COLLEZIONE_LOCALE_NON_VALIDA:'+key);}catch(e){if(pending)throw e;}return fallback;}
+      var localProducts=localRows('ergo_prodotti',[]);
       var remoteProducts=(products.data||[]).map(function(row){
         var mapped=mapProduct(row), local=localProducts.find(function(lp){return lp&&lp.codice===mapped.codice;});
         /* La creazione è immutabile: se il record locale contiene la data originale,
@@ -7055,15 +7065,16 @@ window.mostraPopupBenvenuto=function(){
       /* Quando Supabase risponde correttamente, il database è la fonte unica:
          non reinserire prodotti rimasti soltanto nel localStorage dopo una
          cancellazione remota. */
-      var pRows=remoteProducts.slice();
-      var nRows=(rentals.data||[]).map(mapRental), eRows=mergeCanonicalEvents((events.data||[]).map(mapEvent));
+      var pRows=pendingProducts?localProducts:remoteProducts.slice();
+      var remoteRentals=(rentals.data||[]).map(mapRental),remoteEvents=mergeCanonicalEvents((events.data||[]).map(mapEvent));
+      var nRows=pendingRentals?localRows('ergo_noleggi',remoteRentals):remoteRentals,eRows=pendingEvents?localRows('ergo_eventi',remoteEvents):remoteEvents;
       if(localCollectionRevision!==loadRevision){
         console.warn('Caricamento Supabase non applicato: sono intervenute modifiche locali più recenti');
         return false;
       }
       /* Migrazione trasparente: assegna e salva un token ai prodotti storici privi di QR. */
       var qrMigrationRows=[];
-      for(var qi=0;qi<(products.data||[]).length;qi++){
+      for(var qi=0;!pendingProducts&&qi<(products.data||[]).length;qi++){
         var rawProduct=products.data[qi], mappedProduct=pRows[qi];
         if(rawProduct&&!rawProduct.qr_token&&mappedProduct&&mappedProduct.qrToken)qrMigrationRows.push(mappedProduct);
       }
@@ -7086,7 +7097,7 @@ window.mostraPopupBenvenuto=function(){
       /* La dashboard viene renderizzata dal flusso di login dopo la sincronizzazione. */
       loadSucceeded=true;
       return true;
-    }catch(e){ console.warn('Dati Streamlit/Supabase non disponibili: uso il fallback locale',e);if(typeof user!=='undefined'&&user)window.ergoSupabaseReadOk=false;if(window.ergoHandleExpiredSession)window.ergoHandleExpiredSession(e);return false; }
+    }catch(e){ console.warn('Dati Supabase non disponibili o non applicabili: conservo la copia locale',e);if(typeof user!=='undefined'&&user){window.ergoSupabaseReadOk=remoteReadSucceeded;window.ergoSupabaseLocalApplyError=remoteReadSucceeded;}if(window.ergoHandleExpiredSession)window.ergoHandleExpiredSession(e);return false; }
     finally{syncing=false;completeLoad(loadSucceeded);if(loadInFlight===currentLoad)loadInFlight=null;}
   }
   window.ergoSupabaseLoad = loadSupabase;
@@ -7532,7 +7543,7 @@ window.mostraPopupBenvenuto=function(){
   /* Anche il ripristino PWA rispetta l’ordine: pending locale, lettura Supabase,
      poi apertura dell’app. */
   R.innerHTML='<div class="login-page"><div class="login-box" style="text-align:center"><div class="eyebrow">Sincronizzazione dati</div><h1>Caricamento aggiornamenti…</h1><p class="sub">Verifico le modifiche locali prima di aprire il gestionale.</p></div></div>';
-  Promise.resolve().then(function(){return window.ergoSupabaseSyncPending?window.ergoWithTimeout(window.ergoSupabaseSyncPending(),8000,'PENDING_SYNC_TIMEOUT'):null;}).then(function(){return window.ergoSupabaseLoad?window.ergoSupabaseLoad():null;}).then(function(){if(typeof app==='function')app();preCaricaConteggiInBackground(user);}).catch(function(e){console.warn('Sincronizzazione dopo ripristino rinviata',e);if(window.ergoHandleExpiredSession&&window.ergoHandleExpiredSession(e))return;window.ergoSupabaseReadOk=false;if(typeof app==='function')app();preCaricaConteggiInBackground(user);});
+  Promise.resolve().then(function(){return window.ergoSupabaseSyncPending?window.ergoWithTimeout(window.ergoSupabaseSyncPending(),8000,'PENDING_SYNC_TIMEOUT'):null;}).catch(function(syncErr){window.ergoPendingWriteSyncFailed=true;console.warn('Modifiche locali non sincronizzate dopo il ripristino; continuo con la lettura remota',syncErr);}).then(function(){return window.ergoSupabaseLoad?window.ergoSupabaseLoad():null;}).then(function(){if(typeof app==='function')app();preCaricaConteggiInBackground(user);}).catch(function(e){console.warn('Sincronizzazione dopo ripristino rinviata',e);if(window.ergoHandleExpiredSession&&window.ergoHandleExpiredSession(e))return;if(window.ergoSupabaseReadOk!==true)window.ergoSupabaseReadOk=false;if(typeof app==='function')app();preCaricaConteggiInBackground(user);});
  },80);
 })();
 
@@ -7571,11 +7582,15 @@ window.mostraPopupBenvenuto=function(){
   }
   function updateWarning(){
     if(!user)return;
-    var failed=window.ergoSupabaseReadOk===false||(user.ruolo==='Amministratore'&&window.ergoConteggiReadOk===false);
+    var messages=[];
+    if(window.ergoSupabaseReadOk===false)messages.push('Supabase non ha confermato il caricamento. Restano visibili i dati salvati su questo dispositivo; riproverò automaticamente.');
+    if(window.ergoSupabaseLocalApplyError===true)messages.push('Supabase ha risposto, ma non sono riuscito ad applicare i dati sul dispositivo. Riproverò automaticamente.');
+    if(window.ergoPendingWriteSyncFailed===true)messages.push('Alcune modifiche locali non risultano salvate su Supabase. Le conservo sul dispositivo e riproverò.');
+    if(user.ruolo==='Amministratore'&&window.ergoConteggiReadOk===false)messages.push('I dati di Conteggi non sono stati caricati da Supabase; conservo quelli già disponibili e riproverò.');
     var warning=document.getElementById('ergo-sync-warning');
-    if(!failed){if(warning)warning.remove();return}
+    if(!messages.length){if(warning)warning.remove();return}
     if(!warning){warning=document.createElement('div');warning.id='ergo-sync-warning';warning.setAttribute('role','status');warning.style.cssText='margin:10px 18px;padding:10px 13px;border:1px solid #f3cf8b;border-radius:10px;background:#fff8e8;color:#7a4b08;font-size:12px;font-weight:650;line-height:1.45';var main=document.querySelector('.main');if(main)main.insertBefore(warning,main.firstChild)}
-    warning.textContent=window.ergoSupabaseReadOk===false?'Aggiornamento non riuscito: restano visibili i dati salvati su questo dispositivo. Riproverò automaticamente quando la connessione è disponibile.':'Conteggi non aggiornati da Supabase: conservo i dati già caricati e riproverò automaticamente.';
+    warning.textContent=messages.join(' ');
   }
   window.ergoUpdateSyncWarning=updateWarning;
   async function refresh(reason){
@@ -7583,7 +7598,6 @@ window.mostraPopupBenvenuto=function(){
     if(Date.now()-lastRefreshAt<12000)return;
     if(hasPendingLocalWrites()){
       if(!pendingSyncRetryInFlight&&window.ergoSupabaseSyncPending){pendingSyncRetryInFlight=true;window.ergoSupabaseSyncPending().catch(function(err){console.warn('Nuovo tentativo di sincronizzazione locale rinviato',err)}).finally(function(){pendingSyncRetryInFlight=false;});}
-      return;
     }
     if(document.querySelector('.modal-bg.show')||(view==='conteggi'&&conteggiModalVisible))return;
     refreshInFlight=true;lastRefreshAt=Date.now();
