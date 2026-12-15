@@ -458,7 +458,7 @@ function app(){
  else if(view==='calendario')cal(pc);
  else if(view==='ruoli')ruoli(pc);
  else if(view==='liste')lista(pc);
-else if(view==='conteggi'&&user.ruolo==='Amministratore'){pc.innerHTML='<div class="page conteggi-host"><iframe id="conteggi-frame" title="Conteggi" src="/conteggi-demo/index.html?v=20261215-richieste1&embedded=1" style="display:block;width:100%;height:600px;min-height:0;border:0;background:#f7f8fb"></iframe></div>';const f=document.getElementById('conteggi-frame');if(f)f.onload=()=>f.contentWindow.postMessage({type:'conteggi-view',view:conteggiSection},'*');}
+else if(view==='conteggi'&&user.ruolo==='Amministratore'){pc.innerHTML='<div class="page conteggi-host"><iframe id="conteggi-frame" title="Conteggi" src="/conteggi-demo/index.html?v=20261215-richieste2&embedded=1" style="display:block;width:100%;height:600px;min-height:0;border:0;background:#f7f8fb"></iframe></div>';const f=document.getElementById('conteggi-frame');if(f)f.onload=()=>f.contentWindow.postMessage({type:'conteggi-view',view:conteggiSection},'*');}
  else pc.innerHTML=`<div class="page"><p class="eyebrow">Sezione</p><h1 class="title">${titolo}</h1><p class="lede">In costruzione…</p></div>`;
  if(window.ergoUpdateSyncWarning)window.ergoUpdateSyncWarning();
 }
@@ -1755,7 +1755,7 @@ function inv(el){
    griglia.style.display=(invRicerca.trim()||invCategoria!=='Tutte'||invStato!=='Tutte')?'':'none';
    griglia.innerHTML=nf.length===0
     ?'<div class="inv-vuoto" style="grid-column:1/-1"><span class="emo">🔍</span>Nessun prodotto trovato.</div>'
-    :nf.map(p=>cardProd(p,isAdmin,vedePrezzo)).join('');
+    :nf.map(p=>cardProd(p,isAdmin,vedePrezzo,vedeCostoAcquisto)).join('');
    agganciaBottoniCard(griglia,tutti);
   }
  };
@@ -2287,7 +2287,7 @@ function cardProd(p,isAdmin,vedePrezzo,vedeCostoAcquisto){
    <div class="inv-nome">${p.nome||''}</div>
    <div class="inv-codice">Cod. ${p.codice||'—'}</div>
    <div class="inv-qta"><span class="inv-label">Quantità</span><strong>${qtaAttuale}</strong><span class="inv-qta-unita">${stockLabel||'disponibili'}</span></div>
-   <div class="inv-dati"><div class="inv-info"><span class="inv-label">Posizione</span><b>${p.posizione||'—'}</b></div>${vedePrezzo?`<div class="inv-prezzo"><span class="inv-label">Prezzo</span><strong>€ ${(p.prezzo||0).toFixed(2)}</strong></div>`:''}</div>${vedeCostoAcquisto?`<div class="inv-acquisto-line" style="margin-top:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;padding:7px 9px;border-radius:9px;background:#f5f8fc"><span class="inv-label">Costo d’acquisto</span><strong style="font-size:.82rem;color:#172b4d">€ ${(Number(p.costoAcquisto)||0).toFixed(2).replace('.',',')}</strong></div>`:''}
+   <div class="inv-dati"><div class="inv-info"><span class="inv-label">Posizione</span><b>${p.posizione||'—'}</b></div>${vedePrezzo?`<div class="inv-prezzo"><span class="inv-label">Prezzo</span><strong>€ ${(p.prezzo||0).toFixed(2)}</strong></div>`:''}</div>${vedeCostoAcquisto?`<div class="inv-acquisto-line" style="margin-top:8px;display:grid;gap:5px;padding:8px 9px;border-radius:9px;background:#f5f8fc"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="inv-label">Fornitore</span><strong style="font-size:.82rem;color:#172b4d;text-align:right">${escapeHtml(p.fornitore||'—')}</strong></div><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="inv-label">Costo d’acquisto</span><strong style="font-size:.82rem;color:#172b4d">€ ${(Number(p.costoAcquisto)||0).toFixed(2).replace('.',',')}</strong></div></div>`:''}
    ${p.note?`<div style="font-size:.7rem;color:#94a3b8;line-height:1.4;margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">📝 ${p.note}</div>`:''}
    <div class="inv-azioni">
     <button class="inv-btn primario" data-azione="scheda" data-codice="${p.codice}">📋 Scheda</button>
