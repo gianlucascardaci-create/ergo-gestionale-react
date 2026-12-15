@@ -458,7 +458,7 @@ function app(){
  else if(view==='calendario')cal(pc);
  else if(view==='ruoli')ruoli(pc);
  else if(view==='liste')lista(pc);
-else if(view==='conteggi'&&user.ruolo==='Amministratore'){pc.innerHTML='<div class="page conteggi-host"><iframe id="conteggi-frame" title="Conteggi" src="/conteggi-demo/index.html?v=20261215-richieste2&embedded=1" style="display:block;width:100%;height:600px;min-height:0;border:0;background:#f7f8fb"></iframe></div>';const f=document.getElementById('conteggi-frame');if(f)f.onload=()=>f.contentWindow.postMessage({type:'conteggi-view',view:conteggiSection},'*');}
+else if(view==='conteggi'&&user.ruolo==='Amministratore'){pc.innerHTML='<div class="page conteggi-host"><iframe id="conteggi-frame" title="Conteggi" src="/conteggi-demo/index.html?v=20261215-richieste3&embedded=1" style="display:block;width:100%;height:600px;min-height:0;border:0;background:#f7f8fb"></iframe></div>';const f=document.getElementById('conteggi-frame');if(f)f.onload=()=>f.contentWindow.postMessage({type:'conteggi-view',view:conteggiSection},'*');}
  else pc.innerHTML=`<div class="page"><p class="eyebrow">Sezione</p><h1 class="title">${titolo}</h1><p class="lede">In costruzione…</p></div>`;
  if(window.ergoUpdateSyncWarning)window.ergoUpdateSyncWarning();
 }
@@ -1722,7 +1722,6 @@ function inv(el){
  });
  const isAdmin=isAdminLikeRole(user.ruolo);
  const vedePrezzo=isAdminLikeRole(user.ruolo)||user.ruolo==='Magazzino2';
- const vedeCostoAcquisto=isAdmin||user.ruolo==='Magazzino2';
  el.innerHTML=`<div class="page">
   <div style="margin-bottom:20px"><p class="eyebrow">Catalogo</p><h1 class="title">Inventario</h1><p class="lede">${catalogoAttivo?filtrati.length:tutti.length} prodott${(catalogoAttivo?filtrati.length:tutti.length)===1?'o':'i'} ${catalogoAttivo?'trovati':'presenti in inventario'}${invRicerca?' per "'+invRicerca+'"':''}</p></div>
   <div class="inv-toolbar">
@@ -1737,7 +1736,7 @@ function inv(el){
    ?'<div class="inv-vuoto" id="inv-empty-start"><span class="emo">📦</span>Catalogo pronto. Cerca un prodotto per visualizzarlo.</div><div class="inv-griglia" id="inv-griglia" style="display:none"></div>'
    :filtrati.length===0
    ?'<div class="inv-vuoto"><span class="emo">🔍</span>Nessun prodotto trovato'+(invRicerca?' per "'+invRicerca+'"':'')+'.</div>'
-   :`<div class="inv-griglia" id="inv-griglia">${filtrati.map(p=>cardProd(p,isAdmin,vedePrezzo,vedeCostoAcquisto)).join('')}</div>`}
+   :`<div class="inv-griglia" id="inv-griglia">${filtrati.map(p=>cardProd(p,isAdmin,vedePrezzo)).join('')}</div>`}
  </div>`;
  const inp=document.getElementById('inv-input-q');
  const griglia=document.getElementById('inv-griglia');
@@ -1755,7 +1754,7 @@ function inv(el){
    griglia.style.display=(invRicerca.trim()||invCategoria!=='Tutte'||invStato!=='Tutte')?'':'none';
    griglia.innerHTML=nf.length===0
     ?'<div class="inv-vuoto" style="grid-column:1/-1"><span class="emo">🔍</span>Nessun prodotto trovato.</div>'
-    :nf.map(p=>cardProd(p,isAdmin,vedePrezzo,vedeCostoAcquisto)).join('');
+    :nf.map(p=>cardProd(p,isAdmin,vedePrezzo)).join('');
    agganciaBottoniCard(griglia,tutti);
   }
  };
@@ -2274,7 +2273,7 @@ async function mostraMeteoIn(idElemento,citta,dataEvento){
 }
 
 /* 3) Inventario: input quantità senza zero iniziale + più dati nella card */
-function cardProd(p,isAdmin,vedePrezzo,vedeCostoAcquisto){
+function cardProd(p,isAdmin,vedePrezzo){
  const hasFoto=!!p.foto;
  const catColor=coloreCategoria(p.categoria);
  const qtaAttuale=Number(p.quantita||0), qtaMinima=Number(p.quantitaMinima||0);
@@ -2287,7 +2286,7 @@ function cardProd(p,isAdmin,vedePrezzo,vedeCostoAcquisto){
    <div class="inv-nome">${p.nome||''}</div>
    <div class="inv-codice">Cod. ${p.codice||'—'}</div>
    <div class="inv-qta"><span class="inv-label">Quantità</span><strong>${qtaAttuale}</strong><span class="inv-qta-unita">${stockLabel||'disponibili'}</span></div>
-   <div class="inv-dati"><div class="inv-info"><span class="inv-label">Posizione</span><b>${p.posizione||'—'}</b></div>${vedePrezzo?`<div class="inv-prezzo"><span class="inv-label">Prezzo</span><strong>€ ${(p.prezzo||0).toFixed(2)}</strong></div>`:''}</div>${vedeCostoAcquisto?`<div class="inv-acquisto-line" style="margin-top:8px;display:grid;gap:5px;padding:8px 9px;border-radius:9px;background:#f5f8fc"><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="inv-label">Fornitore</span><strong style="font-size:.82rem;color:#172b4d;text-align:right">${escapeHtml(p.fornitore||'—')}</strong></div><div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><span class="inv-label">Costo d’acquisto</span><strong style="font-size:.82rem;color:#172b4d">€ ${(Number(p.costoAcquisto)||0).toFixed(2).replace('.',',')}</strong></div></div>`:''}
+   <div class="inv-dati"><div class="inv-info"><span class="inv-label">Posizione</span><b>${p.posizione||'—'}</b></div>${vedePrezzo?`<div class="inv-prezzo"><span class="inv-label">Prezzo</span><strong>€ ${(p.prezzo||0).toFixed(2)}</strong></div>`:''}</div>
    ${p.note?`<div style="font-size:.7rem;color:#94a3b8;line-height:1.4;margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">📝 ${p.note}</div>`:''}
    <div class="inv-azioni">
     <button class="inv-btn primario" data-azione="scheda" data-codice="${p.codice}">📋 Scheda</button>
@@ -2312,7 +2311,8 @@ function apriSchedaProd(p){
   if(v&&v.trim())righe+=`<div style="display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px dashed #c9dcf0;font-size:.85rem"><span style="color:#6b778c;font-weight:600">${k}</span><span style="color:#344054;font-weight:700;text-align:right">${v}</span></div>`;
  });
  if(scheda.note&&scheda.note.trim())righe+=`<div style="padding:10px 0 0"><span style="color:#6b778c;font-weight:600;font-size:.7rem;text-transform:uppercase;letter-spacing:.08em">Note tecniche</span><div style="color:#526783;font-size:.85rem;line-height:1.5;margin-top:6px">${scheda.note}</div></div>`;
- const acquisto=user&&isAdminLikeRole(user.ruolo)?`<div class="admin-acquisto"><div class="admin-acquisto-title">🔒 Dati acquisto · solo Amministratore</div><div><span>Fornitore</span><strong>${escapeHtml(p.fornitore||'—')}</strong></div><div><span>Costo d’acquisto</span><strong>€ ${(Number(p.costoAcquisto)||0).toFixed(2).replace('.',',')}</strong></div><div><span>Quantità minima</span><strong>${Number(p.quantitaMinima)||0}</strong></div></div>`:'';
+ const isPurchaseAdmin=!!user&&isAdminLikeRole(user.ruolo),isPurchaseViewer=isPurchaseAdmin||(!!user&&user.ruolo==='Magazzino2');
+ const acquisto=isPurchaseViewer?`<div class="admin-acquisto"><div class="admin-acquisto-title">${isPurchaseAdmin?'🔒 Dati acquisto · solo Amministratore':'Dati acquisto · sola visualizzazione'}</div><div><span>Fornitore</span><strong>${escapeHtml(p.fornitore||'—')}</strong></div><div><span>Costo d’acquisto</span><strong>€ ${(Number(p.costoAcquisto)||0).toFixed(2).replace('.',',')}</strong></div>${isPurchaseAdmin?`<div><span>Quantità minima</span><strong>${Number(p.quantitaMinima)||0}</strong></div>`:''}</div>`:'';
  const tech=righe?`<div style="background:#f3f8ff;border:1px solid #d7e7fa;border-radius:12px;padding:14px;margin-top:14px"><div style="font-size:.68rem;text-transform:uppercase;letter-spacing:.12em;color:#083278;font-weight:800;margin-bottom:10px">📋 Scheda tecnica</div>${righe}</div>`:'<div style="background:#f8fafc;border:1px dashed #cbd5e1;border-radius:12px;padding:14px;margin-top:14px;text-align:center;color:#94a3b8;font-size:.8rem">Nessuna scheda tecnica</div>';
  const d=document.getElementById('d-panel'),bg=document.getElementById('d-bg');
  document.getElementById('d-eyebrow').textContent='Scheda tecnica';
