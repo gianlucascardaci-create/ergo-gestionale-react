@@ -394,8 +394,7 @@ function confronto(){
  const transportCosts=annualRentals(r=>transportExpenses(r));
  const laundry=annualRentals(r=>Number(extraOf(r).lavanderia)||0);
  const externalRentals=annualRentals(r=>Number(extraOf(r).noleggiatori)||0);
- const otherExtras=annualRentals(r=>Number(extraOf(r).vari)||0);
- const extraCosts=years.map((_,i)=>laundry[i]+externalRentals[i]+otherExtras[i]);
+ const extraCosts=annualRentals(r=>Number(extraOf(r).vari)||0);
  const secretaryDue=annualRentals(r=>Number(financials(r).segretaria)||0);
  const peopleDue=ragazziAnnualTotal();
  const personalDue=annualRentals(r=>Number(financials(r).quotaMe)||0);
@@ -403,7 +402,7 @@ function confronto(){
  const chartGroups=[
   {title:'Noleggi e incassi',items:[['Noleggi fatti',rentalCount,''],['Totale incassi noleggi',rentalIncome,'€ ']]},
   {title:'Trasporto',items:[['Trasporto incassato',transportReceived,'€ '],['Trasporto spese',transportCosts,'€ '],['Carburante',fuel,'€ '],['Pedaggi',tolls,'€ ']]},
-  {title:'Costi extra',items:[['Costi extra · totale',extraCosts,'€ '],['Lavanderia',laundry,'€ '],['Noleggiatori esterni',externalRentals,'€ '],['Ragazzi · maturato',peopleDue,'€ '],['Segretaria · maturato',secretaryDue,'€ ']]},
+  {title:'Costi extra',items:[['Costi extra',extraCosts,'€ '],['Lavanderia',laundry,'€ '],['Noleggiatori esterni',externalRentals,'€ '],['Ragazzi · maturato',peopleDue,'€ '],['Segretaria · maturato',secretaryDue,'€ ']]},
   {title:'Per me',items:[['La mia parte · dovuta',personalDue,'€ '],['La mia parte · presa',personalTaken,'€ ']]}
  ];
  const charts=chartGroups.map(group=>`<div class="section-report"><h3 style="margin:0 0 10px;color:#152238;font:700 18px Georgia,serif">${group.title}</h3><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px">${group.items.map(([label,values,prefix])=>miniAnnual(label,values,prefix)).join('')}</div></div>`).join('');
@@ -412,7 +411,7 @@ function confronto(){
  const groups=[
   {title:'Noleggi e incassi',rows:[countRows('Noleggi fatti',rentalCount),moneyRows('Totale incassi noleggi',rentalIncome)]},
   {title:'Trasporto',rows:[moneyRows('Trasporto incassato',transportReceived),moneyRows('Trasporto spese',transportCosts),moneyRows('Carburante',fuel),moneyRows('Pedaggi',tolls)]},
-  {title:'Costi extra',rows:[moneyRows('Costi extra · totale',extraCosts),moneyRows('Lavanderia',laundry),moneyRows('Noleggiatori esterni',externalRentals),moneyRows('Ragazzi · maturato',peopleDue),moneyRows('Segretaria · maturato',secretaryDue)]},
+  {title:'Costi extra',rows:[moneyRows('Costi extra',extraCosts),moneyRows('Lavanderia',laundry),moneyRows('Noleggiatori esterni',externalRentals),moneyRows('Ragazzi · maturato',peopleDue),moneyRows('Segretaria · maturato',secretaryDue)]},
   {title:'Per me',rows:[moneyRows('La mia parte · dovuta',personalDue),moneyRows('La mia parte · presa',personalTaken)]}
  ];
  const rows=groups.map(group=>`<tr class="compare-section"><th colspan="${years.length+1}">${group.title}</th></tr>${group.rows.map(row=>`<tr><td>${row.label}</td>${row.values.map(value=>`<td>${row.format(value)}</td>`).join('')}</tr>`).join('')}`).join('');
