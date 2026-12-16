@@ -841,6 +841,21 @@ h1.title{font-size:clamp(1.8rem,3vw,2.6rem);margin-top:8px;line-height:1.08}
 .lista-search-destra{margin-bottom:12px}
 
 
+/* Schermi iPad: più spazio al contenuto e navigazione laterale meno ingombrante. */
+@media (min-width:761px) and (max-width:1024px){
+ .sidebar{width:194px;flex:0 0 194px;padding:18px 12px}
+ .nav button{padding:9px 10px;gap:9px;font-size:.76rem}
+ .nav-label{padding-left:8px}
+ .topbar{padding:0 18px}
+ .page{padding:24px 18px}
+ h1.title{font-size:clamp(1.6rem,2.7vw,2rem)}
+ .footer{padding-left:18px;padding-right:18px}
+ .drawer{width:min(500px,86vw)}
+}
+@media (min-width:761px) and (max-width:850px){
+ .cd-grid,.lista-layout{grid-template-columns:1fr;gap:14px}
+}
+
 /* Conteggi: use the full workspace width instead of the generic 1300px page cap. */
 .page.conteggi-host{width:100%;max-width:none;margin:0;padding:24px clamp(16px,2vw,36px);box-sizing:border-box}
 .page.conteggi-host iframe{display:block;width:100%;max-width:100%}
