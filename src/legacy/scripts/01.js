@@ -542,6 +542,7 @@ function dash(el){
    else if(elm.dataset.notif)apriDrawerNotif(elm.dataset.notif);
   }});
  avviaCD();
+ mostraMeteoDashboard();
 }
 
 function notifRow(n){
@@ -929,6 +930,7 @@ function agganciaBottoniCard(container,tutti){
    if(!prod)return;
    if(az==='scheda')apriSchedaProd(prod);
    else if(az==='modifica')apriModaleProdotto(prod);
+   else if(az==='posizione')apriModalePosizioneProdotto(prod,tutti);
    else if(az==='elimina')confermaElim(prod);
   };
  });
@@ -1292,7 +1294,7 @@ function agganciaAggiungi(tutti){
    }else{
     listaAttrezzature.push({...prod,quantitaSelezionata:qta});
    }
-   lista(document.getElementById('pc'));
+   lista(document.getElementById('pc'),false);
   };
  });
 }
@@ -1705,21 +1707,39 @@ function suggerisciProdottoInventario(query,tutti){
    const pc=document.getElementById('pc');if(pc&&view==='inventario')inv(pc);
   }},{label:'No, continuo la ricerca',colore:'#94a3b8'}]});
 }
+let invOrdineInventario='modello';
+function chiaveModelloInventario(p){
+ const explicit=String(p&&p.modello||'').trim();if(explicit)return normalizzaTesto(explicit);
+ const nome=normalizzaTesto(String(p&&p.nome||''));
+ const modelli=['jasmin','decore','ouverture','rosenthal','panna','aurora','melodia','opera','marriage','vela','saturnia','country','venere','elegance','imperial','carosello','argento','cabernet','queen','london','tower','botte'];
+ for(const modello of modelli)if(new RegExp('(^|\\s)'+modello+'($|\\s|[0-9])','i').test(nome))return modello;
+ const linea=nome.match(/\blinea\s+([^\sØ]+)/i);if(linea)return linea[1];
+ const tokens=nome.split(/\s+/).filter(x=>x&&!/^\d/.test(x));return tokens[tokens.length-1]||nome;
+}
+function ordinaProdottiInventario(rows,ordine){
+ return rows.slice().sort((a,b)=>{
+  const nomeA=String(a.nome||''),nomeB=String(b.nome||''),posA=String(a.posizione||'').trim(),posB=String(b.posizione||'').trim();
+  const confronto=(x,y)=>x.localeCompare(y,'it',{sensitivity:'base',numeric:true});
+  if(ordine==='nome')return confronto(nomeA,nomeB)||confronto(posA,posB);
+  if(ordine==='posizione')return confronto(posA||'zzzz',posB||'zzzz')||confronto(nomeA,nomeB);
+  return confronto(chiaveModelloInventario(a),chiaveModelloInventario(b))||confronto(posA||'zzzz',posB||'zzzz')||confronto(nomeA,nomeB);
+ });
+}
 function statoScortaProdotto(p){const q=Number(p.quantita||0),m=Number(p.quantitaMinima||0);return m>0?(q<=m?'sotto':(q<=m*1.25?'quasi':'normale')):'normale';}
 function corrispondeFiltroScorta(p){return invStato==='Tutte'||(invStato==='sotto'&&statoScortaProdotto(p)==='sotto')||(invStato==='quasi'&&statoScortaProdotto(p)==='quasi');}
 function inv(el){
  const statoKey=chiaveRicercaInventario();
- const stato=invStatoPerUtente[statoKey]||{ricerca:'',categoria:'Tutte',attivo:false};
- invRicerca=stato.ricerca||'';invCategoria=stato.categoria||'Tutte';invStato=stato.scorta||'Tutte';
- const catalogoAttivo=stato.attivo===true||!!invRicerca.trim()||invCategoria!=='Tutte'||invStato!=='Tutte';
+ const stato=invStatoPerUtente[statoKey]||{ricerca:'',categoria:'Tutte',attivo:true};
+ invRicerca=stato.ricerca||'';invCategoria=stato.categoria||'Tutte';invStato=stato.scorta||'Tutte';invOrdineInventario=stato.ordine||invOrdineInventario||'modello';
+ let catalogoAttivo=stato.attivo===true||!!invRicerca.trim()||invCategoria!=='Tutte'||invStato!=='Tutte'||(!stato.ordine&&!invRicerca.trim()&&invCategoria==='Tutte'&&invStato==='Tutte');
  let salvati=[];
  try{salvati=JSON.parse(localStorage.getItem('ergo_prodotti'))||[]}catch(e){}
  const tutti=tuttiProds(salvati);
- const filtrati=tutti.filter(p=>{
+ const filtrati=ordinaProdottiInventario(tutti.filter(p=>{
   const matchCat=invRicerca.trim()!==''||invCategoria==='Tutte'||(p.categoria||'').toUpperCase().includes(invCategoria.toUpperCase());
   const matchTxt=invRicerca.trim()?testoProdottoEsatto(invRicerca,p):true;
   return matchCat&&matchTxt&&corrispondeFiltroScorta(p);
- });
+ }),invOrdineInventario);
  const isAdmin=isAdminLikeRole(user.ruolo);
  const vedePrezzo=isAdminLikeRole(user.ruolo)||user.ruolo==='Magazzino2';
  el.innerHTML=`<div class="page">
@@ -1729,6 +1749,7 @@ function inv(el){
    <div class="inv-search"><input id="inv-input-q" placeholder="Cerca nome, codice, categoria…" value="${invRicerca.replace(/"/g,'&quot;')}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false"><button type="button" id="inv-clear-q" class="inv-clear-q" aria-label="Cancella" ${invRicerca?'':'hidden'}>×</button></div>
     <select class="inv-select" id="inv-select-cat"><option value="Tutte">Tutte le categorie</option>${CATEGORIE_INV.map(c=>`<option value="${c}" ${invCategoria===c?'selected':''}>${c}</option>`).join('')}</select>
     <select class="inv-select inv-select-stock" id="inv-select-stock" aria-label="Filtro scorta"><option value="Tutte" ${invStato==='Tutte'?'selected':''}>Filtra per scorta</option><option value="quasi" ${invStato==='quasi'?'selected':''}>Quasi sotto scorta</option><option value="sotto" ${invStato==='sotto'?'selected':''}>Sotto scorta</option></select>
+    <select class="inv-select" id="inv-select-order" aria-label="Ordina inventario"><option value="modello" ${invOrdineInventario==='modello'?'selected':''}>Modello e posizione</option><option value="posizione" ${invOrdineInventario==='posizione'?'selected':''}>Posizione</option><option value="nome" ${invOrdineInventario==='nome'?'selected':''}>Nome</option></select>
    </div>
    ${isAdmin?'<button class="inv-add" id="inv-btn-nuovo">＋ Nuovo prodotto</button>':''}
   </div>
@@ -1742,16 +1763,16 @@ function inv(el){
  const griglia=document.getElementById('inv-griglia');
  const lede=el.querySelector('.lede');
   const riRender=()=>{
-  const nf=tutti.filter(p=>{
+  const nf=ordinaProdottiInventario(tutti.filter(p=>{
    const matchCat=invRicerca.trim()!==''||invCategoria==='Tutte'||(p.categoria||'').toUpperCase().includes(invCategoria.toUpperCase());
    const matchTxt=invRicerca.trim()?testoProdottoEsatto(invRicerca,p):true;
    return matchCat&&matchTxt&&corrispondeFiltroScorta(p);
-  });
+  }),invOrdineInventario);
   if(lede)lede.textContent=nf.length+' prodott'+(nf.length===1?'o':'i')+' trovat'+(nf.length===1?'o':'i')+(invRicerca?' per "'+invRicerca+'"':'');
   const emptyStart=document.getElementById('inv-empty-start');
-  if(emptyStart)emptyStart.style.display=(invRicerca.trim()||invCategoria!=='Tutte'||invStato!=='Tutte')?'none':'';
+  if(emptyStart)emptyStart.style.display=(catalogoAttivo||invRicerca.trim()||invCategoria!=='Tutte'||invStato!=='Tutte')?'none':'';
   if(griglia){
-   griglia.style.display=(invRicerca.trim()||invCategoria!=='Tutte'||invStato!=='Tutte')?'':'none';
+   griglia.style.display=(catalogoAttivo||invRicerca.trim()||invCategoria!=='Tutte'||invStato!=='Tutte')?'':'none';
    griglia.innerHTML=nf.length===0
     ?'<div class="inv-vuoto" style="grid-column:1/-1"><span class="emo">🔍</span>Nessun prodotto trovato.</div>'
     :nf.map(p=>cardProd(p,isAdmin,vedePrezzo)).join('');
@@ -1781,14 +1802,14 @@ function inv(el){
   if(nuovaRicerca!==invRicerca)window._ultimoSuggerimentoInventario='';
   invRicerca=nuovaRicerca;
   const clearButton=document.getElementById('inv-clear-q');if(clearButton)clearButton.hidden=!invRicerca;
-  invStatoPerUtente[statoKey]={ricerca:invRicerca,categoria:invCategoria,scorta:invStato,attivo:true};
+  invStatoPerUtente[statoKey]={ricerca:invRicerca,categoria:invCategoria,scorta:invStato,ordine:invOrdineInventario,attivo:true};
   riRender();
   if(invRicercaTimer)clearTimeout(invRicercaTimer);
   const queryDopoPausa=invRicerca;
   invRicercaTimer=setTimeout(function(){
    if(queryDopoPausa!==invRicerca)return;
    correggiCategoriaRicerca();
-   invStatoPerUtente[statoKey]={ricerca:invRicerca,categoria:invCategoria,scorta:invStato,attivo:true};
+   invStatoPerUtente[statoKey]={ricerca:invRicerca,categoria:invCategoria,scorta:invStato,ordine:invOrdineInventario,attivo:true};
    riRender();
    suggerisciProdottoInventario(invRicerca,tutti);
   },150);
@@ -1797,16 +1818,18 @@ function inv(el){
  if(sc)sc.addEventListener('change',e=>{
   invCategoria=e.target.value;
   correggiCategoriaRicerca();
-  invStatoPerUtente[statoKey]={ricerca:invRicerca,categoria:invCategoria,scorta:invStato,attivo:true};
+  invStatoPerUtente[statoKey]={ricerca:invRicerca,categoria:invCategoria,scorta:invStato,ordine:invOrdineInventario,attivo:true};
   riRender();
  });
  const stockSelect=document.getElementById('inv-select-stock');
- if(stockSelect)stockSelect.addEventListener('change',e=>{invStato=e.target.value;invStatoPerUtente[statoKey]={ricerca:invRicerca,categoria:invCategoria,scorta:invStato,attivo:invRicerca.trim()!==''||invCategoria!=='Tutte'||invStato!=='Tutte'};riRender();});
+ if(stockSelect)stockSelect.addEventListener('change',e=>{invStato=e.target.value;catalogoAttivo=true;invStatoPerUtente[statoKey]={ricerca:invRicerca,categoria:invCategoria,scorta:invStato,ordine:invOrdineInventario,attivo:true};riRender();});
+ const orderSelect=document.getElementById('inv-select-order');
+ if(orderSelect)orderSelect.addEventListener('change',e=>{invOrdineInventario=e.target.value;catalogoAttivo=true;invStatoPerUtente[statoKey]={ricerca:invRicerca,categoria:invCategoria,scorta:invStato,ordine:invOrdineInventario,attivo:true};riRender();});
  const clearSearch=document.getElementById('inv-clear-q');
  if(clearSearch)clearSearch.onclick=()=>{
   invRicerca='';
   window._ultimoSuggerimentoInventario='';
-  invStatoPerUtente[statoKey]={ricerca:'',categoria:invCategoria,scorta:invStato,attivo:invCategoria!=='Tutte'||invStato!=='Tutte'};
+  invStatoPerUtente[statoKey]={ricerca:'',categoria:invCategoria,scorta:invStato,ordine:invOrdineInventario,attivo:true};
   if(inp)inp.value='';
   clearSearch.hidden=true;
   riRender();
@@ -2198,9 +2221,11 @@ async function mostraMeteoDashboard(){
   const div2=document.createElement('div');
   div2.id='meteo-noleggio';
   cdNl.parentNode.appendChild(div2);
-  const citta2=prossimoNl?(prossimoNl.citta||prossimoNl.location):null;
-  if(citta2&&citta2!=='—'){
+  const citta2=prossimoNl?String(prossimoNl.citta||'').trim():'';
+  if(citta2){
    mostraMeteoIn('meteo-noleggio',citta2,prossimoNl.inizio);
+  }else if(prossimoNl){
+   div2.innerHTML='<div style="font-size:.68rem;color:#94a3b8;padding:10px 0;text-align:center">🌍 Aggiungi la città al noleggio per vedere il meteo.</div>';
   }
  }
 }
@@ -2290,6 +2315,7 @@ function cardProd(p,isAdmin,vedePrezzo){
    ${p.note?`<div style="font-size:.7rem;color:#94a3b8;line-height:1.4;margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">📝 ${p.note}</div>`:''}
    <div class="inv-azioni">
     <button class="inv-btn primario" data-azione="scheda" data-codice="${p.codice}">📋 Scheda</button>
+    ${(isAdmin||['Magazzino','Magazzino2'].includes(user&&user.ruolo))?`<button class="inv-btn" data-azione="posizione" data-codice="${p.codice}" title="Scegli o sposta la posizione">📍</button>`:''}
     ${isAdmin?`<button class="inv-btn" data-azione="modifica" data-codice="${p.codice}">✏️</button>`:''}
     ${isAdmin?`<button class="inv-btn pericolo" data-azione="elimina" data-codice="${p.codice}">🗑️</button>`:''}
    </div>
@@ -2297,6 +2323,24 @@ function cardProd(p,isAdmin,vedePrezzo){
  </div>`;
 }
 
+function apriModalePosizioneProdotto(p,tutti){
+ if(!user||!(isAdminLikeRole(user.ruolo)||['Magazzino','Magazzino2'].includes(user.ruolo))){alert('Non hai i permessi per movimentare questo prodotto.');return}
+ const d=document.getElementById('d-panel'),bg=document.getElementById('d-bg'),body=document.getElementById('d-body');
+ const locations=[...new Set((tutti||[]).map(x=>String(x.posizione||'').trim()).filter(Boolean))].sort((a,b)=>a.localeCompare(b,'it',{sensitivity:'base',numeric:true}));
+ document.getElementById('d-eyebrow').textContent='Movimentazione inventario';document.getElementById('d-titolo').textContent='📍 '+p.nome;
+ body.innerHTML=`<div class="form-section form-section-blue"><div class="form-section-title">Scegli la nuova posizione</div><div class="campo"><label>Posizione attuale: ${escapeHtml(p.posizione||'non assegnata')}</label><input id="move-position" list="move-position-options" value="${escapeAttr(p.posizione||'')}" placeholder="Es. STANZA D · scaffale 2"><datalist id="move-position-options">${locations.map(x=>`<option value="${escapeAttr(x)}">`).join('')}</datalist><small>Puoi scegliere una posizione già usata o scriverne una nuova.</small></div></div>`;
+ body.scrollTop=0;document.getElementById('d-foot').innerHTML='<button class="btn-ghost" onclick="chiudiDrawer()">Annulla</button><button class="btn-primary" id="move-position-save">💾 Salva posizione</button>';
+ d.classList.add('open');bg.classList.add('open');document.getElementById('d-close').onclick=chiudiDrawer;bg.onclick=chiudiDrawer;
+ document.getElementById('move-position-save').onclick=async()=>{
+  const posizione=document.getElementById('move-position').value.trim(),aggiornato={...p,posizione,updatedAt:new Date().toISOString()};
+  const idx=PRODOTTI.findIndex(x=>x.codice===p.codice);if(idx>=0)PRODOTTI[idx]=aggiornato;else PRODOTTI.push(aggiornato);
+  let rows=[];try{rows=JSON.parse(localStorage.getItem('ergo_prodotti'))||[]}catch(e){}
+  const savedIdx=rows.findIndex(x=>x.codice===p.codice);if(savedIdx>=0)rows[savedIdx]=aggiornato;else rows.push(aggiornato);
+  localStorage.setItem('ergo_prodotti',JSON.stringify(rows));
+  if(window.ergoSupabaseSyncProducts){try{await window.ergoSupabaseSyncProducts(rows)}catch(err){alert('Posizione salvata sul dispositivo, ma non sincronizzata su Supabase. Riprova.\n\n'+String(err&&err.message||err));return}}
+  chiudiDrawer();const pc=document.getElementById('pc');if(pc&&view==='inventario')inv(pc);
+ };
+}
 /* 4) Scheda prodotto: solo dati tecnici + QR (quantità, posizione, prezzo li vedi già nella card) */
 function apriSchedaProd(p){
  const scheda=p.scheda||{};
@@ -2305,7 +2349,7 @@ function apriSchedaProd(p){
  const cronQuantitaAttuale=Number(p.quantita||0);
  const cronDataCreazione=p.createdAt?new Date(p.createdAt).toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit',year:'numeric'}):'non disponibile';
  const cronDataAggiornamento=p.updatedAt?new Date(p.updatedAt).toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit',year:'numeric'}):cronDataCreazione;
- const fotoHtml=hasFoto?`<img loading="lazy" src="${p.foto}" style="width:100%;height:100%;object-fit:cover">`:`<div style="font-size:4rem;opacity:.4">📦</div>`;
+ const fotoHtml=hasFoto?`<img loading="eager" src="${p.foto}" style="width:100%;height:100%;object-fit:cover">`:`<div style="font-size:4rem;opacity:.4">📦</div>`;
  let righe='';
  [['Materiale',scheda.materiale],['Colore',scheda.colore],['Dimensione',scheda.dimensione]].forEach(([k,v])=>{
   if(v&&v.trim())righe+=`<div style="display:flex;justify-content:space-between;gap:12px;padding:9px 0;border-bottom:1px dashed #c9dcf0;font-size:.85rem"><span style="color:#6b778c;font-weight:600">${k}</span><span style="color:#344054;font-weight:700;text-align:right">${v}</span></div>`;
@@ -2317,7 +2361,8 @@ function apriSchedaProd(p){
  const d=document.getElementById('d-panel'),bg=document.getElementById('d-bg');
  document.getElementById('d-eyebrow').textContent='Scheda tecnica';
  document.getElementById('d-titolo').textContent=p.nome;
- document.getElementById('d-body').innerHTML=`
+ const body=document.getElementById('d-body');
+ body.innerHTML=`
   <div style="width:100%;aspect-ratio:1;background:linear-gradient(145deg,#eef4fa,#f8fafc);border-radius:14px;display:grid;place-items:center;overflow:hidden;color:#9ab1c9;margin-bottom:14px">${fotoHtml}</div>
   <div style="font-size:.75rem;color:#98a2b3;letter-spacing:.06em;margin-bottom:14px;text-transform:uppercase;font-weight:700">COD. ${p.codice}</div>
   <div class="meta-grid"><div><small>Quantità attuale</small><strong>${cronQuantitaAttuale}</strong></div><div><small>Posizione</small><strong>${p.posizione||'—'}</strong></div></div>
@@ -2329,6 +2374,7 @@ function apriSchedaProd(p){
    <canvas id="qr-canvas" width="180" height="180" style="display:block;margin:0 auto;border-radius:8px;border:1px solid var(--line)"></canvas>
    <div style="margin-top:12px"><button class="inv-btn primario" id="qr-scarica" style="padding:10px 16px">⬇️ Scarica QR</button></div>
   </div>`;
+ body.scrollTop=0;
  document.getElementById('d-foot').innerHTML=`<button class="btn-ghost" onclick="chiudiDrawer()">Chiudi</button>`;
  d.classList.add('open');bg.classList.add('open');
  document.getElementById('d-close').onclick=chiudiDrawer;
@@ -6778,7 +6824,7 @@ window.mostraPopupBenvenuto=function(){
   function firstAttachment(n,key){var a=(n[key]||[])[0]||{};return {name:a.nome||'',url:a.url||'',mime:a.mime||'',path:a.path||''};}
   function rentalPayload(n){
     var b=firstAttachment(n,'allegatiBolla'),d=firstAttachment(n,'allegatiDDT'),v=firstAttachment(n,'allegatiVario');
-    return {client_id:n.clientId||n.id||null,titolo:n.titolo,inizio:n.inizio,fine:n.fine,stato:n.stato||'confermato',location:n.location||'',referente:n.referente||'',telefono:n.telefono||'',note:n.note||'',bolla:b.name||n.bolla||'Nessun file',ddt:d.name||n.ddt||'Nessun file',vario:v.name||n.vario||'Nessun file',bolla_url:b.url||n.bolla_url||null,ddt_url:d.url||n.ddt_url||null,vario_url:v.url||n.vario_url||null,bolla_path:b.path||n.bolla_path||null,ddt_path:d.path||n.ddt_path||null,vario_path:v.path||n.vario_path||null,bolla_mime:b.mime||n.bolla_mime||null,ddt_mime:d.mime||n.ddt_mime||null,vario_mime:v.mime||n.vario_mime||null};
+    return {client_id:n.clientId||n.id||null,titolo:n.titolo,inizio:n.inizio,fine:n.fine,stato:n.stato||'confermato',location:n.location||'',citta:n.citta||'',referente:n.referente||'',telefono:n.telefono||'',note:n.note||'',bolla:b.name||n.bolla||'Nessun file',ddt:d.name||n.ddt||'Nessun file',vario:v.name||n.vario||'Nessun file',bolla_url:b.url||n.bolla_url||null,ddt_url:d.url||n.ddt_url||null,vario_url:v.url||n.vario_url||null,bolla_path:b.path||n.bolla_path||null,ddt_path:d.path||n.ddt_path||null,vario_path:v.path||n.vario_path||null,bolla_mime:b.mime||n.bolla_mime||null,ddt_mime:d.mime||n.ddt_mime||null,vario_mime:v.mime||n.vario_mime||null};
   }
   async function upsertCollection(kind, rows){
     if(!sb) throw new Error('SUPABASE_NON_CONFIGURATO');

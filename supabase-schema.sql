@@ -66,6 +66,7 @@ create table if not exists public.noleggi (
   fine timestamptz,
   stato text not null default 'confermato',
   location text,
+  citta text,
   referente text,
   telefono text,
   note text,
