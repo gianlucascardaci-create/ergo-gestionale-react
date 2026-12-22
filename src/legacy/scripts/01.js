@@ -288,8 +288,9 @@ function ricercaIntelligente(query,campi){
 }
 
 function formattaDataIt(iso){
- const d=new Date(iso);
- return d.toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit',year:'numeric'})+' · '+d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});
+ const p=componentiDataNoleggio(iso);
+ if(p)return dataNoleggioIt(iso,{day:'2-digit',month:'2-digit',year:'numeric'})+' · '+p.ora;
+ const d=new Date(iso);return d.toLocaleDateString('it-IT',{day:'2-digit',month:'2-digit',year:'numeric'})+' · '+d.toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});
 }
 
 function dataEventoCanonica(ev){return String((ev&&ev.data)||((ev&&ev.inizio)||'')).slice(0,10);}
@@ -637,15 +638,38 @@ function normalizzaNoleggioCalendario(n){
  const fine=n.fine||n.dataFine||n.data_restituzione||n.dataRestituzione||n.end||inizio;
  return {...n,inizio,fine,data:inizio,tipo:'noleggio'};
 }
+/* I timestamp noleggio sono stati salvati come orari civili senza fuso e Postgres li ha esposti come UTC.
+   Qui si leggono le componenti testuali per non convertirli nell'ora locale del dispositivo. */
+function componentiDataNoleggio(value){
+ const m=String(value||'').trim().match(/^(\d{4})-(\d{2})-(\d{2})(?:[T\s](\d{2}):(\d{2}))?/);
+ if(!m)return null;
+ return {data:m[1]+'-'+m[2]+'-'+m[3],anno:Number(m[1]),mese:Number(m[2]),giorno:Number(m[3]),ora:m[4]?m[4]+':'+m[5]:'—'};
+}
+function chiaveDataNoleggio(value){
+ const p=componentiDataNoleggio(value);if(p)return p.data;
+ const d=new Date(value);if(isNaN(d.getTime()))return '';
+ return String(d.getFullYear()).padStart(4,'0')+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+}
+function dataNoleggioIt(value,options){
+ const p=componentiDataNoleggio(value);if(!p)return 'Data non disponibile';
+ return new Date(p.anno,p.mese-1,p.giorno).toLocaleDateString('it-IT',options||{day:'numeric',month:'long',year:'numeric'});
+}
+function oraNoleggioIt(value){const p=componentiDataNoleggio(value);return p?p.ora:'—'}
+function intervalloNoleggioIt(n){
+ const i=componentiDataNoleggio(n&&n.inizio),f=componentiDataNoleggio(n&&(n.fine||n.inizio));
+ if(!i||!f)return 'Orario non disponibile';
+ if(i.data===f.data)return dataNoleggioIt(n.inizio)+' · dalle '+i.ora+' alle '+f.ora;
+ return 'Dal '+dataNoleggioIt(n.inizio)+' alle '+i.ora+' al '+dataNoleggioIt(n.fine)+' alle '+f.ora;
+}
 function stessaData(iso,d){
- const x=new Date(iso);
- return x.getFullYear()===d.getFullYear()&&x.getMonth()===d.getMonth()&&x.getDate()===d.getDate();
+ const key=chiaveDataNoleggio(iso),day=String(d.getFullYear()).padStart(4,'0')+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+ return !!key&&key===day;
 }
 
 function inRange(d,n){
- const i=new Date(n.inizio),f=new Date(n.fine);
- i.setHours(0,0,0,0);f.setHours(23,59,59,999);
- return d>=i&&d<=f;
+ const day=String(d.getFullYear()).padStart(4,'0')+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+ const inizio=chiaveDataNoleggio(n.inizio),fine=chiaveDataNoleggio(n.fine||n.inizio);
+ return !!inizio&&!!fine&&day>=inizio&&day<=fine;
 }
 
 function mostraPann(d){
@@ -667,8 +691,8 @@ function mostraPann(d){
   righe+=`<div class="cal-riga evento" data-id="${e.id}" data-tipo="evento"><div class="ico">📅</div><div class="txt"><strong>${e.titolo}</strong><span>${e.location||'—'} · ${e.ospiti||0} ospiti</span></div><div class="ora">${ora}</div></div>`;
  });
  nolG.forEach(n=>{
-  const ora=new Date(n.inizio).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit'});
-  righe+=`<div class="cal-riga noleggio" data-id="${n.id}" data-tipo="noleggio"><div class="ico">🚚</div><div class="txt"><strong>${n.titolo}</strong><span>${n.location||'—'}</span></div><div class="ora">${ora}</div></div>`;
+  const oraFine=oraNoleggioIt(n.fine||n.inizio);
+  righe+=`<div class="cal-riga noleggio" data-id="${n.id}" data-tipo="noleggio"><div class="ico">🚚</div><div class="txt"><strong>${n.titolo}</strong><span>${n.location||'—'}</span><span>${intervalloNoleggioIt(n)}</span></div><div class="ora">→ ${oraFine}</div></div>`;
  });
  p.innerHTML=`<h3>${dataStr.charAt(0).toUpperCase()+dataStr.slice(1)} <span class="badge">${eventiG.length+nolG.length} appuntament${eventiG.length+nolG.length===1?'o':'i'}</span></h3><div class="cal-lista">${righe}</div>`;
  p.querySelectorAll('.cal-riga').forEach(r=>{
@@ -789,7 +813,7 @@ function apriModaleEvento(){
    CREA NOLEGGIO
    ============================================================ */
 function generaNotifNoleggio(nl){
- const oraIt=function(v){return v?new Date(v).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Rome'}):'—'};
+ const oraIt=function(v){return oraNoleggioIt(v)};
  const nuovo={id:'nf-'+Date.now()+'-nl',tipo:'noleggio',reparto:'magazzino',
   titolo:'Noleggio creato: '+nl.titolo,
   sottotitolo:nl.location+' · '+nl.stato,
@@ -1905,9 +1929,8 @@ function apriDrawerEnt(tipo,obj){
    h+=`<h4>📎 Allegati</h4><p style="color:#94a3b8;font-size:.82rem;padding:8px 0">Nessun allegato per questo evento.</p>`;
   }
  }else{
-  const dataF=new Date(obj.fine).toLocaleDateString('it-IT',{day:'numeric',month:'long',year:'numeric',timeZone:'Europe/Rome'});
-  const oraFine=new Date(obj.fine).toLocaleTimeString('it-IT',{hour:'2-digit',minute:'2-digit',timeZone:'Europe/Rome'});
-  h+=`<h4>Dettagli noleggio</h4><div class="meta-grid"><div><small>Giorno noleggio</small><strong>${dataI}</strong></div><div><small>Orario</small><strong>Dalle ${ora} alle ${oraFine}</strong></div><div><small>Location</small><strong>${obj.location||'—'}</strong></div><div><small>Stato</small><strong>${obj.stato}</strong></div><div><small>Referente</small><strong>${obj.referente||'—'}</strong></div><div><small>Telefono</small><strong>${obj.telefono||'—'}</strong></div>${obj.creatoDa?`<div><small>Creato da</small><strong>${obj.creatoDa}</strong></div>`:''}</div>`;
+  const periodoNoleggio=intervalloNoleggioIt(obj);
+  h+=`<h4>Dettagli noleggio</h4><div class="meta-grid"><div><small>Periodo noleggio</small><strong>${periodoNoleggio}</strong></div><div><small>Location</small><strong>${obj.location||'—'}</strong></div><div><small>Stato</small><strong>${obj.stato}</strong></div><div><small>Referente</small><strong>${obj.referente||'—'}</strong></div><div><small>Telefono</small><strong>${obj.telefono||'—'}</strong></div>${obj.creatoDa?`<div><small>Creato da</small><strong>${obj.creatoDa}</strong></div>`:''}</div>`;
   if(obj.note)h+=`<h4>📝 Note</h4><div class="note-box">${obj.note}</div>`;
   const vediBolla=isAdmin||isMag2;
   const vediDDT=isAdmin||isMag2||isMag1;
@@ -3350,10 +3373,11 @@ function apriModaleModificaNoleggio(nl){
  const isAdmin=isAdminLikeRole(user.ruolo);
  const isMag2=user.ruolo==='Magazzino2';
  const vediBolla=isAdmin||isMag2;
- const dataIso=new Date(nl.inizio).toISOString().slice(0,10);
- const ora=String(new Date(nl.inizio).getHours()).padStart(2,'0')+':'+String(new Date(nl.inizio).getMinutes()).padStart(2,'0');
- const dataF=new Date(nl.fine).toISOString().slice(0,10);
- const oraF=String(new Date(nl.fine).getHours()).padStart(2,'0')+':'+String(new Date(nl.fine).getMinutes()).padStart(2,'0');
+ const partiInizio=componentiDataNoleggio(nl.inizio),partiFine=componentiDataNoleggio(nl.fine||nl.inizio);
+ const dataIso=partiInizio?partiInizio.data:'';
+ const ora=partiInizio?partiInizio.ora:'09:00';
+ const dataF=partiFine?partiFine.data:dataIso;
+ const oraF=partiFine?partiFine.ora:'18:00';
  const d=document.getElementById('d-panel'),bg=document.getElementById('d-bg');
  document.getElementById('d-eyebrow').textContent='Modifica noleggio';
  document.getElementById('d-titolo').textContent='✏️ '+nl.titolo;
@@ -3404,8 +3428,11 @@ function apriModaleModificaNoleggio(nl){
   const titolo=document.getElementById('mn-titolo').value.trim();
   if(!titolo){alert('Il titolo è obbligatorio.');return}
   nl.titolo=titolo;
-  nl.inizio=document.getElementById('mn-di').value+'T'+(document.getElementById('mn-oi').value||'09:00')+':00';
-  nl.fine=document.getElementById('mn-df').value+'T'+(document.getElementById('mn-of').value||'18:00')+':00';
+  const dataInizioModifica=document.getElementById('mn-di').value;
+  let dataFineModifica=document.getElementById('mn-df').value;
+  if(dataInizioModifica&&(!dataFineModifica||dataFineModifica<dataInizioModifica))dataFineModifica=dataInizioModifica;
+  nl.inizio=dataInizioModifica+'T'+(document.getElementById('mn-oi').value||'09:00')+':00';
+  nl.fine=dataFineModifica+'T'+(document.getElementById('mn-of').value||'18:00')+':00';
   nl.location=document.getElementById('mn-loc').value.trim();
   nl.citta=document.getElementById('mn-citta').value.trim();
   nl.referente=document.getElementById('mn-ref').value.trim();
