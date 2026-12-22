@@ -1729,9 +1729,9 @@ function statoScortaProdotto(p){const q=Number(p.quantita||0),m=Number(p.quantit
 function corrispondeFiltroScorta(p){return invStato==='Tutte'||(invStato==='sotto'&&statoScortaProdotto(p)==='sotto')||(invStato==='quasi'&&statoScortaProdotto(p)==='quasi');}
 function inv(el){
  const statoKey=chiaveRicercaInventario();
- const stato=invStatoPerUtente[statoKey]||{ricerca:'',categoria:'Tutte',attivo:true};
+ const stato=invStatoPerUtente[statoKey]||{ricerca:'',categoria:'Tutte',attivo:false};
  invRicerca=stato.ricerca||'';invCategoria=stato.categoria||'Tutte';invStato=stato.scorta||'Tutte';invOrdineInventario=stato.ordine||invOrdineInventario||'modello';
- let catalogoAttivo=stato.attivo===true||!!invRicerca.trim()||invCategoria!=='Tutte'||invStato!=='Tutte'||(!stato.ordine&&!invRicerca.trim()&&invCategoria==='Tutte'&&invStato==='Tutte');
+ const catalogoAttivo=!!invRicerca.trim()||invCategoria!=='Tutte';
  let salvati=[];
  try{salvati=JSON.parse(localStorage.getItem('ergo_prodotti'))||[]}catch(e){}
  const tutti=tuttiProds(salvati);
@@ -1754,7 +1754,7 @@ function inv(el){
    ${isAdmin?'<button class="inv-add" id="inv-btn-nuovo">＋ Nuovo prodotto</button>':''}
   </div>
   ${!catalogoAttivo
-   ?'<div class="inv-vuoto" id="inv-empty-start"><span class="emo">📦</span>Catalogo pronto. Cerca un prodotto per visualizzarlo.</div><div class="inv-griglia" id="inv-griglia" style="display:none"></div>'
+   ?'<div class="inv-vuoto" id="inv-empty-start"><span class="emo">📦</span>Catalogo pronto. Seleziona una categoria oppure cerca per nome o codice per visualizzare i prodotti.</div><div class="inv-griglia" id="inv-griglia" style="display:none"></div>'
    :filtrati.length===0
    ?'<div class="inv-vuoto"><span class="emo">🔍</span>Nessun prodotto trovato'+(invRicerca?' per "'+invRicerca+'"':'')+'.</div>'
    :`<div class="inv-griglia" id="inv-griglia">${filtrati.map(p=>cardProd(p,isAdmin,vedePrezzo)).join('')}</div>`}
@@ -1770,9 +1770,9 @@ function inv(el){
   }),invOrdineInventario);
   if(lede)lede.textContent=nf.length+' prodott'+(nf.length===1?'o':'i')+' trovat'+(nf.length===1?'o':'i')+(invRicerca?' per "'+invRicerca+'"':'');
   const emptyStart=document.getElementById('inv-empty-start');
-  if(emptyStart)emptyStart.style.display=(catalogoAttivo||invRicerca.trim()||invCategoria!=='Tutte'||invStato!=='Tutte')?'none':'';
+  if(emptyStart)emptyStart.style.display=(catalogoAttivo||invRicerca.trim()||invCategoria!=='Tutte')?'none':'';
   if(griglia){
-   griglia.style.display=(catalogoAttivo||invRicerca.trim()||invCategoria!=='Tutte'||invStato!=='Tutte')?'':'none';
+   griglia.style.display=(catalogoAttivo||invRicerca.trim()||invCategoria!=='Tutte')?'':'none';
    griglia.innerHTML=nf.length===0
     ?'<div class="inv-vuoto" style="grid-column:1/-1"><span class="emo">🔍</span>Nessun prodotto trovato.</div>'
     :nf.map(p=>cardProd(p,isAdmin,vedePrezzo)).join('');
@@ -1822,14 +1822,14 @@ function inv(el){
   riRender();
  });
  const stockSelect=document.getElementById('inv-select-stock');
- if(stockSelect)stockSelect.addEventListener('change',e=>{invStato=e.target.value;catalogoAttivo=true;invStatoPerUtente[statoKey]={ricerca:invRicerca,categoria:invCategoria,scorta:invStato,ordine:invOrdineInventario,attivo:true};riRender();});
+ if(stockSelect)stockSelect.addEventListener('change',e=>{invStato=e.target.value;invStatoPerUtente[statoKey]={ricerca:invRicerca,categoria:invCategoria,scorta:invStato,ordine:invOrdineInventario,attivo:!!invRicerca.trim()||invCategoria!=='Tutte'};riRender();});
  const orderSelect=document.getElementById('inv-select-order');
- if(orderSelect)orderSelect.addEventListener('change',e=>{invOrdineInventario=e.target.value;catalogoAttivo=true;invStatoPerUtente[statoKey]={ricerca:invRicerca,categoria:invCategoria,scorta:invStato,ordine:invOrdineInventario,attivo:true};riRender();});
+ if(orderSelect)orderSelect.addEventListener('change',e=>{invOrdineInventario=e.target.value;invStatoPerUtente[statoKey]={ricerca:invRicerca,categoria:invCategoria,scorta:invStato,ordine:invOrdineInventario,attivo:!!invRicerca.trim()||invCategoria!=='Tutte'};riRender();});
  const clearSearch=document.getElementById('inv-clear-q');
  if(clearSearch)clearSearch.onclick=()=>{
   invRicerca='';
   window._ultimoSuggerimentoInventario='';
-  invStatoPerUtente[statoKey]={ricerca:'',categoria:invCategoria,scorta:invStato,ordine:invOrdineInventario,attivo:true};
+  invStatoPerUtente[statoKey]={ricerca:'',categoria:invCategoria,scorta:invStato,ordine:invOrdineInventario,attivo:invCategoria!=='Tutte'};
   if(inp)inp.value='';
   clearSearch.hidden=true;
   riRender();
@@ -3425,9 +3425,10 @@ function apriModaleModificaNoleggio(nl){
   const idx=salv.findIndex(n=>n.id===nl.id);
   if(idx>=0)salv[idx]=nl;else salv.push(nl);
   localStorage.setItem('ergo_noleggi',JSON.stringify(salv));
-  if(window.ergoSupabaseSyncRentals){try{await window.ergoSupabaseSyncRentals(salv);}catch(syncErr){alert('❌ Noleggio non aggiornato su Supabase. Riprova.\n\n'+String(syncErr&&syncErr.message||syncErr));return}}
+  if(!window.ergoSupabaseSyncRentals){alert('❌ Supabase non disponibile: il noleggio non è stato sincronizzato. Riprova quando la connessione è disponibile.');return}
+  try{await window.ergoSupabaseSyncRentals(salv);}catch(syncErr){alert('❌ Noleggio non aggiornato su Supabase. Riprova.\n\n'+String(syncErr&&syncErr.message||syncErr));return}
   chiudiDrawer();
-  alert('✅ Noleggio aggiornato!');
+  alert('✅ Noleggio salvato e sincronizzato su Supabase!');
   const pc=document.getElementById('pc');
   if(pc){if(view==='calendario')cal(pc);else if(view==='dashboard')dash(pc)}
  };
@@ -7247,7 +7248,7 @@ window.mostraPopupBenvenuto=function(){
   /* Tutti i messaggi passano dal personaggio: nessun alert nativo o toast successivo. */
   window.alert = function(message){
     var text=String(message||'').replace(/\n/g,'<br>');
-    var error=/errore|obbligatorio|non trovato|non disponibile|non ci sono|non corrette|non completat|non accettat|massimo|nessun|fallit|impossibile|mancant|manca/i.test(text);
+    var error=/errore|obbligatorio|non trovato|non disponibile|non aggiornato|non sincronizzato|non salvato|supabase.*non|non.*supabase|non ci sono|non corrette|non completat|non accettat|massimo|nessun|fallit|impossibile|mancant|manca|❌|⚠/i.test(text);
     window.assistentePersonale({
       testo:text,
       emoji:error?'⚠️':'✅',
