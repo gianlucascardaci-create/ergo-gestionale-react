@@ -1711,7 +1711,7 @@ let invOrdineInventario='modello';
 function chiaveModelloInventario(p){
  const explicit=String(p&&p.modello||'').trim();if(explicit)return normalizzaTesto(explicit);
  const nome=normalizzaTesto(String(p&&p.nome||''));
- const modelli=['jasmin','decore','ouverture','rosenthal','panna','aurora','melodia','opera','marriage','vela','saturnia','country','venere','elegance','imperial','carosello','argento','cabernet','queen','london','tower','botte'];
+ const modelli=['jasmin','decore','ouverture','rosenthal','panna','aurora','melodia','opera','marriage','vela','saturnia','siciliano','country','venere','elegance','imperial','carosello','argento','cabernet','queen','london','tower','botte'];
  for(const modello of modelli)if(new RegExp('(^|\\s)'+modello+'($|\\s|[0-9])','i').test(nome))return modello;
  const linea=nome.match(/\blinea\s+([^\sØ]+)/i);if(linea)return linea[1];
  const tokens=nome.split(/\s+/).filter(x=>x&&!/^\d/.test(x));return tokens[tokens.length-1]||nome;
