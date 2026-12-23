@@ -2338,7 +2338,6 @@ function cardProd(p,isAdmin,vedePrezzo){
    ${p.note?`<div style="font-size:.7rem;color:#94a3b8;line-height:1.4;margin-top:4px;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden">📝 ${p.note}</div>`:''}
    <div class="inv-azioni">
     <button class="inv-btn primario" data-azione="scheda" data-codice="${p.codice}">📋 Scheda</button>
-    ${(isAdmin||['Magazzino','Magazzino2'].includes(user&&user.ruolo))?`<button class="inv-btn" data-azione="posizione" data-codice="${p.codice}" title="Scegli o sposta la posizione">📍</button>`:''}
     ${isAdmin?`<button class="inv-btn" data-azione="modifica" data-codice="${p.codice}">✏️</button>`:''}
     ${isAdmin?`<button class="inv-btn pericolo" data-azione="elimina" data-codice="${p.codice}">🗑️</button>`:''}
    </div>
